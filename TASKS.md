@@ -2,15 +2,15 @@
 
 Read [AGENTS.md](AGENTS.md), [the contract](ARCHITECTURE.md) and [your prompt](PROMPTS.md). Astra maintains this register. Claims are planned until acknowledged. All times below are team targets for 12 December UK, except the official 18:00 judging start.
 
-| Owner | Branch | Exclusive scope | First output | Initial state |
+| Owner | Branch | Exclusive scope | First output | At 14:08 UK |
 |---|---|---|---|---|
-| Astra | astra/brief, then astra/scene | Seven project docs, index.html, src/main.tsx, src/ui/, src/scene/, public/ | Matching fixture and two views | Docs drafted |
-| Neon lead | neon/engine | Root package files, TS/Vite/Vitest configs, src/contracts/, src/engine/ | Interface exports and headless loop | Awaiting acknowledgement |
-| Neon 1 | neon/security | src/security/ including tests | Authenticated encrypted transport | Awaiting lead |
-| Neon 2 | neon/mobility | src/mobility/ including tests | Neighbours, cache visits and movement | Awaiting lead |
-| Neon 3 | neon/consensus | src/consensus/ including tests | Both tally rules and abstention | Awaiting lead |
-| Neon 4 | neon/evaluation | tests/evaluation/ | Paired fixtures, scenarios and measurements | Awaiting lead |
-| Fable | Read-only | Brief, PRs and integrated build | Prioritised review with evidence | Awaiting acknowledgement |
+| Astra | astra/brief, then astra/scene | Seven project docs, index.html, src/main.tsx, src/ui/, src/scene/, public/ | Matching fixture and two views | Brief published, scene pending |
+| Neon lead | neon/engine | Root package files, TS/Vite/Vitest configs, src/contracts/, src/engine/ | Interface exports and headless loop | Requested, awaiting reply |
+| Neon 1 | neon/security | src/security/ including tests | Authenticated encrypted transport | Routing requested via Neon |
+| Neon 2 | neon/mobility | src/mobility/ including tests | Neighbours, cache visits and movement | Routing requested via Neon |
+| Neon 3 | neon/consensus | src/consensus/ including tests | Both tally rules and abstention | Routing requested via Neon |
+| Neon 4 | neon/evaluation | tests/evaluation/ | Paired fixtures, scenarios and measurements | Routing requested via Neon |
+| Fable | Read-only | Brief, PRs and integrated build | Prioritised review with evidence | Requested, awaiting reply |
 
 ## Sequence
 
