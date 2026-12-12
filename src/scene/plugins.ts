@@ -1,6 +1,8 @@
 import type * as T from 'three'
 import type {Frame} from '../contracts'
 import {hqBeacon} from './hq'
+import {pulses} from './pulses'
+import {readability} from './readability'
 
 // Shared contract for scene add-ons, so each workstream lives in its own file
 // and world.ts needs only four fixed lines. Owner: Team Coordinator.
@@ -29,4 +31,4 @@ const hq:PluginFactory=frame=>{
 
 // Integration adds new factories here (e.g. pulses from src/scene/pulses.ts,
 // readability from src/scene/readability.ts).
-export const scenePlugins:PluginFactory[]=[hq]
+export const scenePlugins:PluginFactory[]=[hq,readability,pulses]
