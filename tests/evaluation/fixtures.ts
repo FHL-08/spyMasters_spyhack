@@ -27,7 +27,7 @@ export const CANONICAL_NOW_TICK = 10
 
 export const DEFAULT_TOTAL_TICKS = 36
 export const FIXED_DECISION_TICKS: readonly number[] = [
-  6, 10, 14, 18, 22, 26, 30, 34,
+  2, 6, 10, 14, 18, 22, 26, 30, 34,
 ] as const
 
 // ---------------------------------------------------------------------------

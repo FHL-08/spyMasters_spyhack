@@ -34,7 +34,7 @@ export function createPrng(seed: number): () => number {
  * - A central wall divides the west and east wings except for:
  *   1. The direct central corridor at [6, 5] (physically 'clear', contested by A's faulty sensor).
  *   2. A northern detour corridor at [6, 1] and southern detour at [6, 8].
- * - Dead drop checkpoints at [4, 5] (west) and [8, 5] (east) allow asynchronous relay when HQ is cut.
+ * - Dead drop checkpoints at [4, 5] (west) and [7, 5] (east) allow asynchronous relay when HQ is cut.
  * - Six robots A-F:
  *   - A starts adjacent to [6, 5] (west) with faulty sensor enabled by default on seed 42,
  *     emitting a validly signed 'blocked' claim for [6, 5].
@@ -136,8 +136,8 @@ export function buildScenario(seed: number): ScenarioConfig {
     F: [[4, 5], [6, 5], [9, 5], [10, 5]],
   }
 
-  // Fixed scheduled decision ticks shared identically by both policies for fair scoring
-  const decisionTicks: readonly number[] = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20]
+  // Fixed scheduled decision ticks shared identically by both policies and the evaluation harness
+  const decisionTicks: readonly number[] = [2, 6, 10, 14, 18, 22, 26, 30, 34]
 
   return {
     seed: intSeed,

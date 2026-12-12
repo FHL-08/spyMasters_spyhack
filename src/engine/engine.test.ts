@@ -83,4 +83,58 @@ describe('Operation Dead Drop integrated engine', () => {
     expect(robotA.active).toBe(false)
     expect(robotA.cell).toEqual(robotAStart)
   })
+
+  it('serializes overlapping step() calls identically to sequential awaits (B1 regression)', async () => {
+    const controls: Control[] = [
+      { type: 'hq', online: false },
+      { type: 'fault', id: 'A', on: true },
+    ]
+
+    const seqEngine = await createEngine(42, 'sender')
+    const seq1 = await seqEngine.step(controls)
+    const seq2 = await seqEngine.step([])
+    const seq3 = await seqEngine.step([])
+
+    const concEngine = await createEngine(42, 'sender')
+    const [c1, c2, c3] = await Promise.all([
+      concEngine.step(controls),
+      concEngine.step([]),
+      concEngine.step([]),
+    ])
+
+    expect([c1, c2, c3]).toEqual([seq1, seq2, seq3])
+    expect([c1.tick, c2.tick, c3.tick]).toEqual([1, 2, 3])
+    expect(c3.metrics.rejected).toBe(0)
+  })
+
+  it('does not accumulate stale wrong/unresolved counts while F is disabled and only scores on scheduled decision ticks', async () => {
+    const engine = await createEngine(42, 'sender')
+    const decisionTicks = new Set([2, 6, 10, 14, 18, 22, 26, 30, 34])
+    let prevTotal = 0
+    let wrongAtTick3 = 0
+
+    for (let t = 1; t <= 12; t++) {
+      const inputs: Control[] =
+        t === 1
+          ? [
+              { type: 'hq', online: false },
+              { type: 'fault', id: 'A', on: true },
+            ]
+          : t === 3
+            ? [{ type: 'disable', id: 'F', on: true }]
+            : []
+      const frame = await engine.step(inputs)
+      const total = frame.metrics.wrong + frame.metrics.unresolved
+      if (!decisionTicks.has(t)) {
+        expect(total).toBe(prevTotal)
+      }
+      if (t === 3) {
+        wrongAtTick3 = frame.metrics.wrong
+      }
+      if (t > 3) {
+        expect(frame.metrics.wrong).toBe(wrongAtTick3)
+      }
+      prevTotal = total
+    }
+  })
 })

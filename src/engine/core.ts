@@ -487,10 +487,11 @@ export async function createEngineWithDeps(
       )
     }
 
-    // 2. Score robot F at fixed scheduled decision ticks (wrong vs unresolved counted separately)
+    // 2. Score robot F at fixed scheduled decision ticks (wrong vs unresolved counted separately).
+    // Skip scoring when F is disabled so inactive robots do not accumulate stale decisions.
     if (scenario.decisionTicks.includes(now)) {
       const subject = robotById.get('F')
-      if (subject) {
+      if (subject && subject.active) {
         if (subject.decision.value === 'unknown') {
           metrics.unresolved += 1
         } else if (subject.decision.value !== scenario.corridorTruth) {
@@ -555,17 +556,27 @@ export async function createEngineWithDeps(
     metrics.visited = globalVisited.size
   }
 
+  let stepQueue: Promise<void> = Promise.resolve()
+
   return {
     snapshot(): Frame {
       return buildFrame()
     },
-    async step(inputs: Control[]): Promise<Frame> {
-      applyControls(inputs)
-      tick += 1
-      await runLocalSensing(tick)
-      await runOneHopDelivery(tick)
-      runDecisionsMoveAndScore(tick)
-      return buildFrame()
+    step(inputs: Control[]): Promise<Frame> {
+      const clonedInputs: Control[] = inputs.map((c) => ({ ...c }))
+      const resultPromise = stepQueue.then(async () => {
+        applyControls(clonedInputs)
+        tick += 1
+        await runLocalSensing(tick)
+        await runOneHopDelivery(tick)
+        runDecisionsMoveAndScore(tick)
+        return buildFrame()
+      })
+      stepQueue = resultPromise.then(
+        () => undefined,
+        () => undefined
+      )
+      return resultPromise
     },
   }
 }
