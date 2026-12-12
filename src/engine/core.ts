@@ -13,6 +13,7 @@ import {
   MobilityApi,
   Policy,
   Receipt,
+  RejectionEvent,
   Robot,
   RobotMobilityState,
   SecurityNetwork,
@@ -101,6 +102,12 @@ function cloneDecision(decision: Decision): Decision {
   }
 }
 
+function mutateCiphertext(ciphertext: string): string {
+  if (ciphertext.length === 0) return 'X'
+  const flipped = ciphertext[0] === 'A' ? 'B' : 'A'
+  return flipped + ciphertext.slice(1)
+}
+
 function manhattan(a: Cell, b: Cell): number {
   return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1])
 }
@@ -135,6 +142,9 @@ export async function createEngineWithDeps(
     sent: 0,
     rejected: 0,
   }
+
+  const rejections: RejectionEvent[] = []
+  const pendingTamperIds = new Set<string>()
 
   const globalVisited = new Set<string>()
   const dropCaches = new Map<string, DropEntry[]>()
@@ -227,6 +237,7 @@ export async function createEngineWithDeps(
       robots: detachedRobots,
       links: links.map(([a, b]) => [a, b]),
       metrics: { ...metrics },
+      rejections: rejections.map((r) => ({ ...r })),
     }
   }
 
@@ -254,6 +265,12 @@ export async function createEngineWithDeps(
           const target = robotById.get(input.id)
           if (target) {
             target.active = !input.on
+          }
+          break
+        }
+        case 'tamper': {
+          if (robotById.has(input.id)) {
+            pendingTamperIds.add(input.id)
           }
           break
         }
@@ -369,6 +386,19 @@ export async function createEngineWithDeps(
           const envelope = await senderNode.sealEnvelope(signedClaim, neighborId)
           sender.sentToPeer.add(sendKey)
           metrics.sent += 1
+
+          // One-shot tamper control: alter ciphertext of an intercepted copy in transit so the
+          // recipient rejects it as tampered_envelope without entering evidence, while legitimate
+          // traffic continues cleanly.
+          if (pendingTamperIds.has(sender.id)) {
+            pendingTamperIds.delete(sender.id)
+            const tamperedEnvelope: Envelope = {
+              ...envelope,
+              ciphertext: mutateCiphertext(envelope.ciphertext),
+            }
+            pendingDirectDeliveries.push({ recipientId: neighborId, envelope: tamperedEnvelope })
+          }
+
           pendingDirectDeliveries.push({ recipientId: neighborId, envelope })
         }
       }
@@ -384,10 +414,22 @@ export async function createEngineWithDeps(
       const result = await recipientNode.openEnvelope(delivery.envelope)
       if (!result.ok) {
         metrics.rejected += 1
+        rejections.push({
+          tick: now,
+          sender: delivery.envelope.sender,
+          recipient: delivery.recipientId,
+          reason: result.reason,
+        })
+        if (rejections.length > MAX_LOCAL_CACHE) {
+          rejections.shift()
+        }
         continue
       }
+      const receivedKey = claimCacheKey(result.signedClaim.claim)
       recipient.evidence.push(cloneReceipt(result.receipt))
-      recipient.signedClaims.set(claimCacheKey(result.signedClaim.claim), result.signedClaim)
+      recipient.signedClaims.set(receivedKey, result.signedClaim)
+      // Split-horizon: do not echo a claim back to the immediate sender who just delivered it.
+      recipient.sentToPeer.add(`${receivedKey}->${delivery.envelope.sender}`)
       pruneExpiredClaims(recipient, now)
     }
 
@@ -459,6 +501,15 @@ export async function createEngineWithDeps(
           const result = await visitorNode.openEnvelope(entry.envelope)
           if (!result.ok) {
             metrics.rejected += 1
+            rejections.push({
+              tick: now,
+              sender: entry.envelope.sender,
+              recipient: visitor.id,
+              reason: result.reason,
+            })
+            if (rejections.length > MAX_LOCAL_CACHE) {
+              rejections.shift()
+            }
             continue
           }
           visitor.evidence.push(cloneReceipt(result.receipt))

@@ -45,6 +45,24 @@ describe('Operation Dead Drop integrated engine', () => {
     expect(senderAt2.metrics.rejected).toBe(0)
   })
 
+  it('turns away north at tick 2 under sender while proceeding east toward [6,5] under origin on seed 42', async () => {
+    const controls: Record<number, Control[]> = {
+      1: [{ type: 'fault', id: 'A', on: true }],
+      4: [{ type: 'hq', online: false }],
+    }
+    const senderFrames = await runTicks(42, 'sender', 6, controls)
+    const originFrames = await runTicks(42, 'origin', 6, controls)
+
+    const fSenderAt2 = senderFrames[2].robots.find((r) => r.id === 'F')!
+    const fOriginAt2 = originFrames[2].robots.find((r) => r.id === 'F')!
+    expect(fSenderAt2.decision).toEqual({ value: 'blocked', clear: 2, blocked: 3 })
+    expect(fOriginAt2.decision).toEqual({ value: 'clear', clear: 2, blocked: 1 })
+    // Under sender, F detours north ([4,4]); under origin, F proceeds east ([5,5]) toward [6,5]
+    expect(fSenderAt2.cell).not.toEqual(fOriginAt2.cell)
+    expect(fSenderAt2.cell).toEqual([4, 4])
+    expect(fOriginAt2.cell).toEqual([5, 5])
+  })
+
   it('produces identical semantic frames on reset with the same seed', async () => {
     const controls: Record<number, Control[]> = {
       1: [{ type: 'hq', online: false }],
@@ -135,6 +153,54 @@ describe('Operation Dead Drop integrated engine', () => {
         expect(frame.metrics.wrong).toBe(wrongAtTick3)
       }
       prevTotal = total
+    }
+  })
+
+  it('rejects one-shot tamper control as tampered_envelope, preserves untampered decisions, and is reproducible', async () => {
+    const policies: Array<'sender' | 'origin'> = ['sender', 'origin']
+
+    for (const policy of policies) {
+      const untampered = await runTicks(42, policy, 6, {
+        1: [
+          { type: 'hq', online: false },
+          { type: 'fault', id: 'A', on: true },
+        ],
+      })
+      const tamperedRun1 = await runTicks(42, policy, 6, {
+        1: [
+          { type: 'hq', online: false },
+          { type: 'fault', id: 'A', on: true },
+          { type: 'tamper', id: 'A' },
+        ],
+      })
+      const tamperedRun2 = await runTicks(42, policy, 6, {
+        1: [
+          { type: 'hq', online: false },
+          { type: 'fault', id: 'A', on: true },
+          { type: 'tamper', id: 'A' },
+        ],
+      })
+
+      // Same seed + tamper produces identical frames
+      expect(tamperedRun1).toEqual(tamperedRun2)
+
+      // Rejected >= 1 with reason tampered_envelope and sender 'A'
+      const finalTampered = tamperedRun1[tamperedRun1.length - 1]
+      expect(finalTampered.metrics.rejected).toBeGreaterThanOrEqual(1)
+      expect(finalTampered.rejections).toBeDefined()
+      expect(finalTampered.rejections!.length).toBe(finalTampered.metrics.rejected)
+      expect(finalTampered.rejections![0]).toMatchObject({
+        tick: 1,
+        sender: 'A',
+        reason: 'tampered_envelope',
+      })
+
+      // Decisions across all ticks and all robots match the untampered run
+      for (let t = 0; t < untampered.length; t++) {
+        const uDecisions = untampered[t].robots.map((r) => ({ id: r.id, decision: r.decision }))
+        const tDecisions = tamperedRun1[t].robots.map((r) => ({ id: r.id, decision: r.decision }))
+        expect(tDecisions).toEqual(uDecisions)
+      }
     }
   })
 })

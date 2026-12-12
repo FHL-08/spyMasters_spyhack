@@ -12,6 +12,7 @@ import {
   type Frame,
   type Policy,
   type Receipt,
+  type RejectionEvent,
   type Robot,
   type Vote,
 } from '../../src/contracts/index.ts'
@@ -171,8 +172,10 @@ function createMockEngineFactory(faults: MockFaultInjection = {}): Factory {
     let hq = true
     let range = 4
     let faultA = false
+    let pendingTamperA = false
     const disabled = new Set<string>()
     const visitedSet = new Set<string>()
+    const rejections: RejectionEvent[] = []
     let wrong = 0
     let unresolved = 0
     let sent = 0
@@ -259,6 +262,7 @@ function createMockEngineFactory(faults: MockFaultInjection = {}): Factory {
           sent,
           rejected,
         },
+        rejections: rejections.map((r) => ({ ...r })),
       }
     }
 
@@ -286,6 +290,11 @@ function createMockEngineFactory(faults: MockFaultInjection = {}): Factory {
                 disabled.add(control.id)
               } else {
                 disabled.delete(control.id)
+              }
+              break
+            case 'tamper':
+              if (control.id === 'A') {
+                pendingTamperA = true
               }
               break
             default:
@@ -331,6 +340,16 @@ function createMockEngineFactory(faults: MockFaultInjection = {}): Factory {
           if (claimA) {
             for (const relay of ['B', 'C', 'F']) {
               if (isLinked('A', relay)) {
+                if (pendingTamperA) {
+                  pendingTamperA = false
+                  rejected += 1
+                  rejections.push({
+                    tick,
+                    sender: 'A',
+                    recipient: relay,
+                    reason: 'tampered_envelope',
+                  })
+                }
                 evidenceByRobot.get(relay)!.push({ sender: 'A', claim: { ...claimA } })
                 sent += 1
               }
@@ -488,12 +507,18 @@ describe('Evaluation fixtures and schedules', () => {
     }
   })
 
-  it('defines paired scenario schedules for seeds 42–51 across all 4 conditions', () => {
+  it('defines paired scenario schedules for seeds 42–51 across all 5 conditions', () => {
     expect(EVALUATION_SEEDS).toEqual([42, 43, 44, 45, 46, 47, 48, 49, 50, 51])
-    expect(ALL_CONDITIONS).toEqual(['clean', 'outage-only', 'fault-only', 'combined'])
+    expect(ALL_CONDITIONS).toEqual([
+      'clean',
+      'outage-only',
+      'fault-only',
+      'combined',
+      'tamper',
+    ])
 
     const matrix = buildPairedScenarioMatrix()
-    expect(matrix).toHaveLength(40)
+    expect(matrix).toHaveLength(50)
 
     for (const condition of ALL_CONDITIONS) {
       const schedule = SCENARIO_SCHEDULES[condition]
@@ -526,12 +551,12 @@ describe('Evaluation fixtures and schedules', () => {
 // ---------------------------------------------------------------------------
 
 describe('Paired evaluation harness verification', () => {
-  it('runs all 10 seeds × 4 conditions on a contract-compliant factory and verifies all invariants', async () => {
+  it('runs all 10 seeds × 5 conditions on a contract-compliant factory and verifies all invariants', async () => {
     const report = await runPairedEvaluation(createMockEngineFactory())
 
     expect(report.seeds).toEqual(EVALUATION_SEEDS)
     expect(report.conditions).toEqual(ALL_CONDITIONS)
-    expect(report.totalPairedRuns).toBe(40)
+    expect(report.totalPairedRuns).toBe(50)
     expect(report.reproducibility.passed).toBe(true)
     expect(report.reproducibility.seed).toBe(42)
     expect(report.knowledgeCheck.passed).toBe(true)
@@ -545,10 +570,13 @@ describe('Paired evaluation harness verification', () => {
       report.byCondition['fault-only'].origin.wrong
     )
     expect(report.byCondition.combined.origin.unresolved).toBeGreaterThan(0)
+    expect(report.byCondition.tamper.sender.rejected).toBeGreaterThan(0)
+    expect(report.byCondition.tamper.origin.rejected).toBeGreaterThan(0)
 
     const summary = formatEvaluationSummary(report)
-    expect(summary).toContain('10 seeds × 4 conditions = 40 paired runs')
+    expect(summary).toContain('10 seeds × 5 conditions = 50 paired runs')
     expect(summary).toContain('[combined]')
+    expect(summary).toContain('[tamper]')
   })
 
   it('catches unearned global knowledge (out-of-range receipt with no link or drop)', async () => {
@@ -615,13 +643,15 @@ describe('Live module integration probes', () => {
   )
 
   it.skipIf(!liveEngineFactory)(
-    'runs full paired evaluation (seeds 42–51 × 4 conditions) against live src/engine/index.ts',
+    'runs full paired evaluation (seeds 42–51 × 5 conditions) against live src/engine/index.ts',
     async () => {
       const report = await runPairedEvaluation(liveEngineFactory!, [...EVALUATION_SEEDS])
-      expect(report.totalPairedRuns).toBe(40)
+      expect(report.totalPairedRuns).toBe(50)
       expect(report.reproducibility.passed).toBe(true)
       expect(report.knowledgeCheck.passed).toBe(true)
       expect(report.originAbstention.passed).toBe(true)
+      expect(report.byCondition.tamper.sender.rejected).toBeGreaterThan(0)
+      expect(report.byCondition.tamper.origin.rejected).toBeGreaterThan(0)
       console.info(formatEvaluationSummary(report))
     }
   )
