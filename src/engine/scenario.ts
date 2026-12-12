@@ -53,15 +53,15 @@ export function buildScenario(seed: number): ScenarioConfig {
   const corridorCell: Cell = [6, 5]
   const corridorTruth: Vote = 'clear'
 
-  // Central dividing wall at x=6 with openings at z=1 (north detour), z=5 (contested corridor), z=8 (south detour)
+  // Central dividing wall at x=6 with openings at z=2 (north detour), z=5 (contested corridor), z=9 (south detour)
   const walls: Cell[] = [
     [6, 0],
-    [6, 2],
+    [6, 1],
     [6, 3],
     [6, 4],
     [6, 6],
     [6, 7],
-    [6, 9],
+    [6, 8],
     // Interior pillars for realistic facility geometry (never on spawn/drop/corridor cells)
     [1, 2],
     [1, 7],
@@ -133,7 +133,7 @@ export function buildScenario(seed: number): ScenarioConfig {
     C: [[4, 5], [2, 7], [5, 7]],
     D: [[7, 5], [8, 5], [10, 4]],
     E: [[6, 5], [8, 5], [10, 6]],
-    F: [[4, 5], [6, 5], [9, 5], [10, 5]],
+    F: [[4, 5], [9, 5], [10, 5]],
   }
 
   // Fixed scheduled decision ticks shared identically by both policies and the evaluation harness

@@ -45,6 +45,24 @@ describe('Operation Dead Drop integrated engine', () => {
     expect(senderAt2.metrics.rejected).toBe(0)
   })
 
+  it('produces visible physical route divergence on seed 42 when F routes around vs through [6,5]', async () => {
+    const controls: Record<number, Control[]> = {
+      1: [{ type: 'fault', id: 'A', on: true }],
+      4: [{ type: 'hq', online: false }],
+    }
+    const senderFrames = await runTicks(42, 'sender', 6, controls)
+    const originFrames = await runTicks(42, 'origin', 6, controls)
+
+    const fSenderAt2 = senderFrames[2].robots.find((r) => r.id === 'F')!
+    const fOriginAt2 = originFrames[2].robots.find((r) => r.id === 'F')!
+    expect(fSenderAt2.decision).toEqual({ value: 'blocked', clear: 2, blocked: 3 })
+    expect(fOriginAt2.decision).toEqual({ value: 'clear', clear: 2, blocked: 1 })
+    // Under sender, F detours north ([4,4]); under origin, F proceeds east ([5,5]) toward [6,5]
+    expect(fSenderAt2.cell).not.toEqual(fOriginAt2.cell)
+    expect(fSenderAt2.cell).toEqual([4, 4])
+    expect(fOriginAt2.cell).toEqual([5, 5])
+  })
+
   it('produces identical semantic frames on reset with the same seed', async () => {
     const controls: Record<number, Control[]> = {
       1: [{ type: 'hq', online: false }],

@@ -386,8 +386,11 @@ export async function createEngineWithDeps(
         metrics.rejected += 1
         continue
       }
+      const receivedKey = claimCacheKey(result.signedClaim.claim)
       recipient.evidence.push(cloneReceipt(result.receipt))
-      recipient.signedClaims.set(claimCacheKey(result.signedClaim.claim), result.signedClaim)
+      recipient.signedClaims.set(receivedKey, result.signedClaim)
+      // Split-horizon: do not echo a claim back to the immediate sender who just delivered it.
+      recipient.sentToPeer.add(`${receivedKey}->${delivery.envelope.sender}`)
       pruneExpiredClaims(recipient, now)
     }
 
