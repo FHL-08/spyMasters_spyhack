@@ -1,7 +1,7 @@
 import {useLayoutEffect,useRef} from 'react'
 import {Canvas,useFrame,useThree} from '@react-three/fiber'
 import {world,type Pose} from './world'
-import type {Frame} from '../ui/preview'
+import type {Frame} from '../contracts'
 
 type View=ReturnType<typeof world>
 export type Rig={views:Map<string,View>,pose?:Pose}

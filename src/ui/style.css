@@ -51,3 +51,8 @@ footer{justify-content:space-between;color:var(--mute);font-size:11px;min-height
 footer button{min-height:26px;font-size:12px}
 @media(max-width:1150px){nav,footer{flex-wrap:wrap}label:first-of-type{margin:0}.badge{font-size:11px}.row{font-size:11px;letter-spacing:0}}
 @media(max-width:820px){.pair{grid-template-columns:1fr}header{height:auto;flex-wrap:wrap;padding:10px 0}.insignia{display:none}.badge{order:3;margin:0}.clock{margin-left:auto}.map{height:55vw}h1{font-size:20px}.verdict{font-size:12px}}
+.marker::after{content:'';position:absolute;left:50%;width:1px;height:var(--stem);background:currentColor;opacity:.7;pointer-events:none}
+.marker[data-side=above]::after{top:100%}
+.marker[data-side=below]::after{bottom:100%}
+.marker.selected{z-index:1}
+.marker.selected::after{background:var(--gold)}

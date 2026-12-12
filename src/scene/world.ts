@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {createSceneKit} from './models'
-import type {Frame} from '../ui/preview'
+import type {Frame} from '../contracts'
 
 export type Pose={position:T.Vector3,target:T.Vector3,zoom:number}
 export function world(frame:Frame, canvas:HTMLCanvasElement, sync:(pose:Pose)=>void){
@@ -61,7 +61,7 @@ export function world(frame:Frame, canvas:HTMLCanvasElement, sync:(pose:Pose)=>v
     map.colorSpace=T.SRGBColorSpace
     const sign=new T.Mesh(new T.PlaneGeometry(1.65,.62),new T.MeshBasicMaterial({map}))
     sign.rotation.x=-Math.PI/2
-    sign.position.set(1+(w-3)*index/2,.64,0)
+    sign.position.set(1+(w-3)*index/2,.68,-.52)
     scene.add(sign)
     return sign
   })
@@ -92,6 +92,14 @@ export function world(frame:Frame, canvas:HTMLCanvasElement, sync:(pose:Pose)=>v
   let lastRunning=false
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const pos=new T.Vector3()
+  // Fit co-located units inside their real grid cell. Never change engine positions.
+  function placement(snapshot:Frame,index:number){
+    const robot=snapshot.robots[index]!
+    const peers=snapshot.robots.filter(r=>r.cell[0]===robot.cell[0]&&r.cell[1]===robot.cell[1])
+    if(peers.length===1)return {x:0,z:0,scale:1}
+    const angle=2*Math.PI*peers.indexOf(robot)/peers.length+Math.PI/2
+    return {x:.28*Math.cos(angle),z:.28*Math.sin(angle),scale:Math.min(.5,1.65/peers.length)}
+  }
   function draw(next:Frame, selected:string, fault:boolean, pick:(id:string)=>void, running:boolean){
     const now=performance.now()
     if(next!==frame){
@@ -116,18 +124,21 @@ export function world(frame:Frame, canvas:HTMLCanvasElement, sync:(pose:Pose)=>v
     dirty=t<1
     lastRunning=running
     inspected=selected
+    const labels:{x:number,y:number}[]=[]
     for(const [i,r] of frame.robots.entries()){
       const {body,wheels,scanner,tag}=fleet[i]!
       const [x,z]=previous.robots[i]!.cell, dx=r.cell[0]-x,dz=r.cell[1]-z
       const f=Math.abs(dx)+Math.abs(dz)>1?1:t*t*(3-2*t)
-      body.position.set(x+dx*f,.04,z+dz*f)
+      const from=placement(previous,i), to=placement(frame,i)
+      body.scale.setScalar(T.MathUtils.lerp(from.scale,to.scale,f))
+      body.position.set(x+dx*f+T.MathUtils.lerp(from.x,to.x,f),.04,z+dz*f+T.MathUtils.lerp(from.z,to.z,f))
       if(dx||dz){
         body.rotation.y=Math.atan2(-dx,-dz)
         wheels.forEach(wheel=>wheel.rotation.x=-f*Math.PI*2)
       }
       if(r.active && running && !reduced.matches) scanner.rotation.y=Math.sin(now*.002+i)*1.15
       if(selected===r.id){
-        ring.position.set(body.position.x,.08,body.position.z)
+        ring.position.set(x+dx*f,.08,z+dz*f)
         trail.visible=Math.abs(dx)+Math.abs(dz)===1
         trail.scale.z=f
         trail.position.set(x+dx*f/2,.06,z+dz*f/2)
@@ -135,7 +146,16 @@ export function world(frame:Frame, canvas:HTMLCanvasElement, sync:(pose:Pose)=>v
       }
       pos.copy(body.position);pos.y=.52
       pos.project(camera)
-      tag.style.transform='translate(-50%,-50%) translate('+((pos.x+1)*width/2)+'px,'+((1-pos.y)*height/2-17)+'px)'
+      const px=(pos.x+1)*width/2, py=(1-pos.y)*height/2
+      let yLabel=py-17
+      for(let slot=0;slot<12;slot++){
+        yLabel=py+(slot%2===0?-1:1)*(17+Math.floor(slot/2)*24)
+        if(yLabel>10 && yLabel<height-10 && !labels.some(p=>Math.abs(px-p.x)<30 && Math.abs(yLabel-p.y)<23))break
+      }
+      labels.push({x:px,y:yLabel})
+      tag.style.transform='translate(-50%,-50%) translate('+px+'px,'+yLabel+'px)'
+      tag.style.setProperty('--stem',Math.max(0,Math.abs(yLabel-py)-14)+'px')
+      tag.dataset.side=yLabel<py?'above':'below'
       if(tag.dataset.tick!==String(frame.tick)||tag.dataset.selected!==selected){
         tag.dataset.tick=String(frame.tick)
         tag.dataset.selected=selected
@@ -160,17 +180,18 @@ export function world(frame:Frame, canvas:HTMLCanvasElement, sync:(pose:Pose)=>v
         distances.setX(1,u.distanceTo(v))
         distances.needsUpdate=true
       }
-      const receipt=(index:number,sender:string)=>frame.robots[index]!.evidence.find(e=>e.sender===sender)
+      const receipt=(index:number,sender:string)=>frame.robots[index]!.evidence
+        .filter(e=>e.sender===sender).sort((l,r)=>r.claim.tick-l.claim.tick)[0]
       const forward=receipt(j,a),back=receipt(i,b)
-      const report=forward??back
+      const report=b===selected?forward??back:a===selected?back??forward:forward??back
       const bad=report?.claim.vote==='blocked'&&report.claim.origin==='A'&&fault
       line.material.color.setHex(!live?0xffbf57:bad?0xff5346:0x67ffe0)
-      line.material.opacity=report?.claim ? .98 : .44
+      line.material.opacity=(a===selected||b===selected)? .98 : bad?.62:.21
       line.material.gapSize=live?0:.14
-      if(live && report && t<1 && !previous.robots[forward?j:i]!.evidence.some(e=>
+      if(live && report && t<1 && !previous.robots[report===forward?j:i]!.evidence.some(e=>
         e.sender===report.sender && e.claim.origin===report.claim.origin && e.claim.seq===report.claim.seq)){
         pulse.visible=true
-        pulse.position.lerpVectors(u,v,forward?t:1-t);pulse.position.y=.72
+        pulse.position.lerpVectors(u,v,report===forward?t:1-t);pulse.position.y=.72
         pulse.material.color.copy(line.material.color)
       }
     }

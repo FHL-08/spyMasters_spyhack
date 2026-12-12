@@ -3,15 +3,12 @@ import {useEffect,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {create} from 'zustand'
 import {Viewport,type Rig} from './scene/Viewport'
-import {preview,type Control,type Factory,type Frame} from './ui/preview'
+import type {Control,Frame} from './contracts'
+import {createEngine} from './engine'
+import {groupReceipts,incidentControls} from './ui/incident'
 import {session,type Pair} from './ui/session'
 import './ui/style.css'
 
-// Vite resolves the local factory when Neon's branch is present. Never fall
-// back to the preview after an engine initialisation or transport failure.
-const modules=import.meta.glob<{createEngine:Factory}>('./engine/index.ts',{eager:true})
-const engine=modules['./engine/index.ts']
-const factory=engine ? engine.createEngine : preview
 const useInspector=create<{selected:string,pick:(id:string)=>void}>(set=>({
   selected:'F',pick:selected=>set({selected})
 }))
@@ -21,7 +18,7 @@ function Panel({frame,rig,fault,running,index}:{frame:Frame,rig:Rig,fault:boolea
   const {selected,pick}=useInspector()
   const robot=frame.robots.find(r=>r.id===selected)!
   const {value,clear,blocked}=robot.decision
-  const rows=[...robot.evidence].sort((a,b)=>a.claim.origin.localeCompare(b.claim.origin)||a.sender.localeCompare(b.sender))
+  const rows=groupReceipts(robot.evidence)
   return <section>
     <div className="title"><span className="number">0{index+1}</span>
       <h2>{index?'By original observer':'By sender'}</h2>
@@ -30,7 +27,7 @@ function Panel({frame,rig,fault,running,index}:{frame:Frame,rig:Rig,fault:boolea
     <div className="map">
       <Viewport {...{frame,selected,fault,pick,running,rig}}/>
       <small className="sector">B–04 &nbsp; / &nbsp; {frame.hq?'HQ ONLINE':'HQ BLACKOUT'}</small>
-      <small className="coords">UNIT {selected} &nbsp; [ {robot.cell.join(' , ')} ]</small>
+      <small className="coords">{robot.evidence.length} RECEIPTS / {new Set(rows.map(r=>r.sender)).size} SENDERS / {new Set(rows.map(r=>r.claim.origin)).size} ORIGINS</small>
     </div>
     <div className="stats">{metrics.map((key,i)=><div key={key}>
       <b className={frame.metrics[key]&&(key==='wrong'||key==='rejected')?'alert':''}>{frame.metrics[key]}</b>
@@ -42,9 +39,9 @@ function Panel({frame,rig,fault,running,index}:{frame:Frame,rig:Rig,fault:boolea
     </div>
     <div className="history">
       <div className="row heading"><span>Origin → Sender → Unit</span><span>Cell</span><span>Age</span><span>Report</span></div>
-      {rows.map(({sender,claim},i)=><div key={i} className="row">
+      {rows.map(({sender,claim,copies},i)=><div key={i} className="row">
         <span className={claim.origin==='A' && claim.vote==='blocked' && fault?'alert':''}>
-          {claim.origin}{sender!==claim.origin?' → '+sender:''} → {selected} &nbsp; #{claim.seq}</span>
+          {claim.origin}{sender!==claim.origin?' → '+sender:''} → {selected} &nbsp; #{claim.seq}{copies>1?' ×'+copies:''}</span>
         <span>{claim.cell.join(', ')}</span><span>{frame.tick-claim.tick} t</span>
         <span className={claim.vote}>{claim.vote}</span>
       </div>)}
@@ -66,9 +63,9 @@ function App(){
   function stop(e:unknown){fail(String(e));run(false);current.current=null;lock(false)}
   async function reset(play=false){
     run(false);lock(true);fail('');current.current=null
-    demo.current=play?3:0
+    demo.current=play?2:0
     try{
-      const fresh=await session(factory)
+      const fresh=await session(createEngine)
       current.current=fresh
       show(fresh.initial);setRange(fresh.initial[0].range);setFault(false);pick('F')
       rig.views.values().next().value?.home()
@@ -79,13 +76,13 @@ function App(){
     const pair=current.current
     if(!pair||active.current||dragging.current)return
     if(control)demo.current=0
-    if(demo.current===3)control={type:'hq',online:false}
-    if(demo.current===2)control={type:'fault',id:'A',on:true}
+    if(demo.current===2)incidentControls.forEach(pair.queue)
     if(control)pair.queue(control)
     active.current=true;lock(true)
     try{
       const next=await pair.advance()
       show(next)
+      if(demo.current===2)setFault(true)
       if(demo.current>0 && --demo.current===0)run(false)
       if(control?.type==='fault')setFault(control.on)
     }catch(e){stop(e)}
@@ -117,7 +114,7 @@ function App(){
     <header><div className="insignia">✥</div><div>
       <small>RESCUE COMMAND &nbsp; / &nbsp; OPERATOR VIEW</small>
       <h1>Operation Dead Drop</h1></div>
-      <div className="badge">{engine?'Engine connected':'Preview data'} · Security unverified</div>
+      <div className="badge">Simulation · Web Crypto</div>
       <div className="clock"><small>SEED 42 &nbsp; / &nbsp; {running?'RUNNING':'PAUSED'}</small>
         <strong>T + {String(left?.tick??0).padStart(4,'0')}</strong></div></header>
     {error&&<div role="alert">{error} <button onClick={()=>reset()}>Retry</button></div>}
@@ -131,7 +128,7 @@ function App(){
         <button disabled={busy||running} onClick={()=>step()}>Step ›</button>
         <button disabled={busy} onClick={()=>reset()}>Reset</button>
         <button disabled={busy} onClick={()=>reset(true)}>↻ Replay incident</button>
-        <label>Radio <input type="range" min="0" max="12" step=".5" value={range} disabled={busy}
+        <label>Radio <input type="range" min="0" max="12" step=".05" value={range} disabled={busy}
           onPointerDown={()=>{dragging.current=true;run(false)}} onPointerCancel={commitRange}
           onChange={e=>setRange(+e.target.value)} onPointerUp={commitRange} onKeyUp={commitRange} onBlur={commitRange}/>{range} cells</label>
         <label>Inspect <select value={selected} onChange={e=>pick(e.target.value)}>

@@ -1,4 +1,4 @@
-import type {Control,Factory,Frame} from './preview'
+import type {Control,Factory,Frame} from '../contracts'
 
 export type Pair=[Frame,Frame]
 export async function session(factory:Factory){

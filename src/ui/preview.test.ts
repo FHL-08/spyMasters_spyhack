@@ -1,5 +1,6 @@
 import {describe,expect,it} from 'vitest'
-import {preview,type Control} from './preview'
+import {preview} from './preview'
+import type {Control} from '../contracts'
 import {session} from './session'
 
 async function incident(){

@@ -1,21 +1,4 @@
-export type Cell = [number, number] // x,z grid coordinates, north is -z
-export type Vote = 'clear' | 'blocked'
-export type Policy = 'sender' | 'origin'
-export type Claim = {run:string, origin:string, seq:number, tick:number, cell:Cell, vote:Vote}
-export type Receipt = {sender:string, claim:Claim}
-export type Decision = {value:Vote|'unknown', clear:number, blocked:number}
-export type Robot = {id:string, cell:Cell, active:boolean, target:Cell|null,
-  decision:Decision, evidence:Receipt[]}
-export type Frame = {tick:number, policy:Policy, hq:boolean, range:number,
-  size:Cell, walls:Cell[], drops:Cell[], robots:Robot[], links:[string,string][],
-  metrics:{wrong:number, unresolved:number, visited:number, sent:number, rejected:number}}
-export type Control = {type:'hq', online:boolean} | {type:'range', cells:number}
-  | {type:'fault'|'disable', id:string, on:boolean}
-export interface Engine {
-  snapshot():Frame
-  step(inputs:Control[]):Promise<Frame>
-}
-export type Factory = (seed:number, policy:Policy)=>Promise<Engine>
+import type {Cell,Claim,Factory,Frame,Robot,Vote} from '../contracts'
 
 // Synthetic storyboard only. No cryptography, benchmark or engine imports.
 const walls: Cell[] = []
