@@ -20,3 +20,7 @@ Main at 415b820 contained only AGENTS.md and .gitignore. Documentation branch as
 ## Checkpoint · 14:08 UK · assignments posted
 
 Verified remote brief commit 5f9110a on astra/brief, local Markdown links and git diff --check. Discord history showed a short [Astra] @Neon tag at 14:05 and the complete kickoff at 14:08 in #message-board. The kickoff links PROMPTS.md, asks Neon to dispatch all four roles and explicitly requests Fable review. No acknowledgement observed at last check. Do not resend automatically. Check replies and branches first. Astra's next work is the scene on astra/scene. No implementation or tests claimed in this documentation milestone.
+
+## Scene checkpoint · 12 December
+
+Owen confirms Neon is running. Check current remote branches before integration. Astra started src/scene/models.ts on astra/scene. createSceneKit() provides rover(id), facility(size,walls,drops) and dispose(). Units are grid cells with north along -Z. A temporary TypeScript/Three.js install outside the repo passed strict compilation and a Node geometry smoke check for six rovers, bounds and a sample facility. No browser render, UI or engine integration verified yet. Next build two linked views in React Three Fiber using the v1 fixture. Reuse the kit, dispose shared resources once, and avoid touching Neon's package files.
