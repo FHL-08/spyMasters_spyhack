@@ -46,4 +46,13 @@ describe('message log (live engine, seed 42)',()=>{
     expect(rejected[0]).toMatchObject({sender:'A',reason:'tampered_envelope'})
     expect(rejected[0]!.vote).toBeUndefined()
   })
+  it('logs HQ route orders while online, then one hq-lost line and no more orders after Go Dark',async()=>{
+    const log=await run('origin',{3:[{type:'hq',online:false}]},6)
+    const orders=log.filter(m=>m.status==='order')
+    expect(orders.length).toBeGreaterThan(0)
+    expect(orders.every(m=>m.sender==='HQ'&&m.tick<3&&m.cell)).toBe(true)
+    expect(log.filter(m=>m.status==='hq-lost').map(m=>m.tick)).toEqual([3])
+    // Peer reports keep flowing after HQ is gone.
+    expect(log.some(m=>m.status==='verified'&&m.tick>3)).toBe(true)
+  })
 })

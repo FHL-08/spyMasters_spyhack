@@ -25,9 +25,11 @@ const css=`
 .mlog .echo{color:#ffcf72}
 .mlog .blocked{color:#ff8a6a}.mlog .clear{color:#67ffe0}
 .mlog .rejected{color:#ff5346}
+.mlog .order .wire,.mlog .order{color:#2fff9a}
+.mlog .lost{color:#ff4b3e;font-weight:600}
 .mlog .empty{padding:18px 14px;color:#8d978f}
 `
-const tints:Record<string,string>={A:'#ff5346',B:'#9fb4ff',C:'#d49cff',D:'#67ffe0',E:'#ffd166',F:'#c7c7c7'}
+const tints:Record<string,string>={HQ:'#2fff9a',A:'#ff5346',B:'#9fb4ff',C:'#d49cff',D:'#67ffe0',E:'#ffd166',F:'#c7c7c7'}
 
 // Operator view of envelope traffic for one simulation. Mount once beside the
 // paired views, e.g. <MessageLog frame={frames[1]} selected={selected}/>.
@@ -40,31 +42,40 @@ export function MessageLog({frame,selected}:{frame:Frame,selected:string}){
     const last=prev.current
     if(!last||frame.tick<=last.tick){ // first frame or reset
       prev.current=frame
-      setLog(frame.tick>0?arrivals(null,frame):[])
+      setLog(arrivals(null,frame))
       return
     }
     prev.current=frame
     setLog(old=>[...old,...arrivals(last,frame)])
   },[frame])
-  const shown=onlySelected?log.filter(m=>m.recipient===selected):log
+  const shown=onlySelected?log.filter(m=>m.recipient===selected||m.recipient==='ALL'):log
   const ticks=[...new Set(shown.map(m=>m.tick))].sort((a,b)=>b-a)
   return <>
     <style>{css}</style>
     <button className="mlog-toggle" aria-expanded={open} onClick={()=>setOpen(o=>!o)}>
-      ✉ Messages ({log.length})</button>
+      ✉ Messages ({log.length}){frame.hq?'':' · HQ dark'}</button>
     {open&&<aside className="mlog" aria-label="Message log">
       <header><h2>MESSAGE LOG · OPERATOR VIEW</h2>
         <label><input type="checkbox" checked={onlySelected} onChange={e=>setOnly(e.target.checked)}/> Only to {selected}</label>
         <button onClick={()=>setOpen(false)}>Close</button></header>
       <div className="note">Raw sensor readings never leave a robot. A spy on the radio sees only
         <b> sender → recipient, time and {SEALED_BYTES} B sealed</b> (AES-256-GCM, same size for clear and blocked).
-        Receivers read the signed report only after verifying it. {frame.policy==='origin'?'Our solution':'Conventional'} view.</div>
+        Receivers read the signed report only after verifying it.
+        <b> HQ</b> sends route orders only; obstacle reports always go robot to robot, so they keep flowing when HQ goes dark. {frame.policy==='origin'?'Our solution':'Conventional'} view.</div>
       <div className="head"><span>Tick</span><span>On the wire (what a spy sees)</span><span>Read after verifying</span></div>
       <div className="rows">
         {!shown.length&&<p className="empty">No envelopes yet. Step or play to exchange reports.</p>}
         {ticks.map(t=><div key={t}>
           <div className="tick">T+{String(t).padStart(4,'0')}</div>
-          {shown.filter(m=>m.tick===t).map((m,i)=><div key={i} className="msg"
+          {shown.filter(m=>m.tick===t).map((m,i)=>m.status==='hq-lost'
+          ? <div key={i} className="msg lost" style={{['--origin' as string]:'#ff4b3e'}}>
+              <span>t{m.tick}</span><span>HQ link lost · no more route orders</span>
+              <span>Robots now route on their own and trust only each other's reports</span></div>
+          : m.status==='order'
+          ? <div key={i} className="msg order" style={{['--origin' as string]:tints.HQ}}>
+              <span>t{m.tick}</span><span className="wire">HQ → {m.recipient} · route order</span>
+              <span>go to waypoint [{m.cell!.join(',')}]</span></div>
+          : <div key={i} className="msg"
             style={{['--origin' as string]:m.origin?tints[m.origin]:'#ff5346'}}>
             <span>t{m.tick}</span>
             <span className="wire">{m.sender} → {m.recipient} · {SEALED_BYTES} B {m.status==='rejected'?'ALTERED':'sealed'}

@@ -9,7 +9,9 @@ export type Message={
   tick:number
   sender:string
   recipient:string
-  status:'verified'|'rejected'
+  // order: HQ route waypoint sent to a robot (only while HQ is online).
+  // hq-lost: HQ went dark this tick, so no more route orders.
+  status:'verified'|'rejected'|'order'|'hq-lost'
   origin?:string
   seq?:number
   cell?:Cell
@@ -25,6 +27,25 @@ const key=(sender:string,c:{origin:string,seq:number,tick:number,cell:Cell,vote:
 // did not hold in prev, plus envelopes rejected on this tick. Sorted so all
 // copies of one original observation sit together.
 export function arrivals(prev:Frame|null,next:Frame):Message[]{
+  return [...hqTraffic(prev,next),...peerArrivals(prev,next)]
+}
+
+// HQ only dispatches route waypoints; obstacle reports never pass through it.
+// While HQ is online an active robot's target is its HQ waypoint, so a new
+// order is logged whenever that target changes or HQ (re)connects.
+export function hqTraffic(prev:Frame|null,next:Frame):Message[]{
+  if(!next.hq)return prev?.hq?[{tick:next.tick,sender:'HQ',recipient:'ALL',status:'hq-lost'}]:[]
+  const out:Message[]=[]
+  for(const robot of next.robots){
+    if(!robot.active||!robot.target)continue
+    const before=prev?.hq?prev.robots.find(r=>r.id===robot.id)?.target:null
+    if(before&&before[0]===robot.target[0]&&before[1]===robot.target[1])continue
+    out.push({tick:next.tick,sender:'HQ',recipient:robot.id,status:'order',cell:robot.target})
+  }
+  return out
+}
+
+function peerArrivals(prev:Frame|null,next:Frame):Message[]{
   const out:Message[]=[]
   for(const robot of next.robots){
     // Robots can hold identical copies of one envelope's report (e.g. direct and
