@@ -1,0 +1,18 @@
+# Operation Dead Drop · Astra handover
+
+**SpyHack 2026 · 12 December · Manchester · UK time.** Three minutes including questions. Judging begins at 18:00. The team approved parallel development. The current milestone covers documentation and starting the agent assignments.
+
+## Resume here
+
+1. Read [AGENTS.md](AGENTS.md) first. Check branch, working tree, remote branches, PRs and [the message board](https://discord.com/channels/1581246676809687133/1581247363283034123) before editing. Preserve local work. The private repository is [FHL-08/spyMasters_spyhack](https://github.com/FHL-08/spyMasters_spyhack). The checkout is in the spyMasters_spyhack subdirectory of spyhack_2026.
+2. Read [the problem](PROJECT_SPEC.md), [interface v1](ARCHITECTURE.md), [assignments](TASKS.md) and [kickoff prompts](PROMPTS.md). Check for acknowledgements and revised ownership before sending anything. The board uses the Discord desktop app, the spy masters server, #message-board. Prefix every post with [Astra]. Address Neon by name, specify Fable for independent review. Neon coordinates four specialist roles. A posted request alone does not confirm an agent started.
+3. Astra owns 3D, UI and final integration. Start with the [visual brief](DESIGN.md) using a clearly labelled fixture matching v1. Replace the fixture with Neon's engine as soon as available. Rehearse [the demo](JUDGING.md) against the integrated build. No paid services, production deployment or event submission in this scope.
+4. After each milestone record UK time, branch/SHA, actual checks, remaining blockers and next owner here. Keep assignments current in TASKS. Never store credentials, invite links, raw chats or personal data.
+
+## Decisions to carry forward
+
+We chose one rescue simulation over a broad intelligence dashboard. Users should see why five reports can mean three sources. CC1 is primary because trust in relayed reports is the security issue. CP6 tests how it behaves when HQ goes offline. The Cold War theme informs the local message cache. No LLM is needed at runtime. Local majority is a decision rule with possible disagreement across partitions. Distinct origins are a proxy for independent observations.
+
+## Checkpoint · 14:00 UK
+
+Main at 415b820 contained only AGENTS.md and .gitignore. Documentation branch astra/brief. No application, benchmark results or review verified at this checkpoint. Check the board for dispatch status before repeating prompts. Next development step is the shared types and tooling from Neon alongside Astra's scene.
