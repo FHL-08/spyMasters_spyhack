@@ -155,4 +155,52 @@ describe('Operation Dead Drop integrated engine', () => {
       prevTotal = total
     }
   })
+
+  it('rejects one-shot tamper control as tampered_envelope, preserves untampered decisions, and is reproducible', async () => {
+    const policies: Array<'sender' | 'origin'> = ['sender', 'origin']
+
+    for (const policy of policies) {
+      const untampered = await runTicks(42, policy, 6, {
+        1: [
+          { type: 'hq', online: false },
+          { type: 'fault', id: 'A', on: true },
+        ],
+      })
+      const tamperedRun1 = await runTicks(42, policy, 6, {
+        1: [
+          { type: 'hq', online: false },
+          { type: 'fault', id: 'A', on: true },
+          { type: 'tamper', id: 'A' },
+        ],
+      })
+      const tamperedRun2 = await runTicks(42, policy, 6, {
+        1: [
+          { type: 'hq', online: false },
+          { type: 'fault', id: 'A', on: true },
+          { type: 'tamper', id: 'A' },
+        ],
+      })
+
+      // Same seed + tamper produces identical frames
+      expect(tamperedRun1).toEqual(tamperedRun2)
+
+      // Rejected >= 1 with reason tampered_envelope and sender 'A'
+      const finalTampered = tamperedRun1[tamperedRun1.length - 1]
+      expect(finalTampered.metrics.rejected).toBeGreaterThanOrEqual(1)
+      expect(finalTampered.rejections).toBeDefined()
+      expect(finalTampered.rejections!.length).toBe(finalTampered.metrics.rejected)
+      expect(finalTampered.rejections![0]).toMatchObject({
+        tick: 1,
+        sender: 'A',
+        reason: 'tampered_envelope',
+      })
+
+      // Decisions across all ticks and all robots match the untampered run
+      for (let t = 0; t < untampered.length; t++) {
+        const uDecisions = untampered[t].robots.map((r) => ({ id: r.id, decision: r.decision }))
+        const tDecisions = tamperedRun1[t].robots.map((r) => ({ id: r.id, decision: r.decision }))
+        expect(tDecisions).toEqual(uDecisions)
+      }
+    }
+  })
 })

@@ -22,6 +22,12 @@ export type Robot = {
   decision: Decision
   evidence: Receipt[]
 }
+export type RejectionEvent = {
+  tick: number
+  sender: string
+  recipient: string
+  reason: RejectReason
+}
 export type Frame = {
   tick: number
   policy: Policy
@@ -39,11 +45,13 @@ export type Frame = {
     sent: number
     rejected: number
   }
+  rejections?: RejectionEvent[]
 }
 export type Control =
   | { type: 'hq'; online: boolean }
   | { type: 'range'; cells: number }
   | { type: 'fault' | 'disable'; id: string; on: boolean }
+  | { type: 'tamper'; id: string }
 
 export interface Engine {
   snapshot(): Frame
