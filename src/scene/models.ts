@@ -59,8 +59,6 @@ export function createSceneKit() {
     const room = new Group()
     const [w,h] = size
     piece(room,graphite,(w-1)/2,-.09,(h-1)/2,w+.06,.16,h+.06)
-    for (let x=0;x<w;x++) for (let z=0;z<h;z++)
-      piece(room,0x404c50,x,-.012,z,.984,.024,.984)
     for (const [x,z] of walls) {
       piece(room,concrete,x,.26,z,.992,.52,.992)
       piece(room,0x9ba7a3,x,.54,z,.982,.04,.982)
@@ -94,7 +92,7 @@ export function createSceneKit() {
         for(let i=-1;i<=1;i++)piece(room,0xe5b153,x+i*.21,.57,z,.105,.024,.52).rotation.y=-.43
       }
     }
-    // Batch static pieces by geometry and finish, including the floor tiles.
+    // Batch static pieces by geometry and finish. The floor is a separate textured plane.
     const batches=new Map<string,Mesh[]>()
     for(const child of room.children){
       const mesh=child as Mesh

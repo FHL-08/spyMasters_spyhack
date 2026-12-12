@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {bunker} from './environment'
 import {scenePlugins} from './plugins'
 import {createSceneKit} from './models'
 import type {Frame} from '../contracts'
@@ -11,21 +12,20 @@ export function world(frame:Frame, canvas:HTMLCanvasElement, sync:(pose:Pose)=>v
   const room=kit.facility(frame.size,frame.walls,frame.drops)
   const plugins=scenePlugins.map(make=>make(frame))
   plugins.forEach(p=>scene.add(p.object))
-  scene.add(room,new T.HemisphereLight(0xdcefff,0x626477,1.35))
+  const environment=bunker(frame.size)
+  const fill=new T.HemisphereLight(0xcfeaff,0x645d56,1.45)
+  scene.add(room,environment.object,fill)
   const sun=new T.DirectionalLight(0xffecd5,2.25)
   sun.position.set(cx-5,10,cz+4)
   sun.target.position.set(cx,0,cz)
   sun.castShadow=true
-  const span=Math.max(w,h)
+  const span=Math.hypot(w+2,h+2)/2
   Object.assign(sun.shadow.camera,{left:-span,right:span,top:span,bottom:-span})
   sun.shadow.mapSize.set(1024,1024)
-  sun.shadow.normalBias=.018
+  sun.shadow.normalBias=.012
+  sun.shadow.bias=-.00018
+  sun.shadow.camera.updateProjectionMatrix()
   scene.add(sun,sun.target)
-  for(const x of [1,w-2]){
-    const light=new T.PointLight(0xff9236,12,6)
-    light.position.set(x,1.6,cz)
-    scene.add(light)
-  }
   const camera=new T.OrthographicCamera(-10,10,6,-6,.1,200)
   const controls=new OrbitControls(camera,canvas)
   controls.minZoom=.5
@@ -64,7 +64,7 @@ export function world(frame:Frame, canvas:HTMLCanvasElement, sync:(pose:Pose)=>v
     map.colorSpace=T.SRGBColorSpace
     const sign=new T.Mesh(new T.PlaneGeometry(1.65,.62),new T.MeshBasicMaterial({map}))
     sign.rotation.x=-Math.PI/2
-    sign.position.set(1+(w-3)*index/2,.68,-.52)
+    sign.position.set(1+(w-3)*index/2,1.08,-.73)
     scene.add(sign)
     return sign
   })
@@ -116,7 +116,7 @@ export function world(frame:Frame, canvas:HTMLCanvasElement, sync:(pose:Pose)=>v
       dirty=true
       width=canvas.clientWidth;height=canvas.clientHeight
       const aspect=width/Math.max(1,height)
-      const half=Math.max((w+.12*h+1)/aspect,h*.72+w*.064+1.98)/2
+      const half=Math.max((w+.12*h+5.5)/aspect,h*.72+w*.064+3.1)/2
       camera.left=-half*aspect;camera.right=half*aspect
       camera.top=half;camera.bottom=-half
       camera.updateProjectionMatrix()
@@ -125,6 +125,9 @@ export function world(frame:Frame, canvas:HTMLCanvasElement, sync:(pose:Pose)=>v
     const t=reduced.matches?1:Math.min(1,(now-start)/540)
     if(!dirty && !running && !lastRunning && inspected===selected)return false
     dirty=t<1
+    environment.update(frame.hq)
+    fill.intensity=frame.hq?1.45:1.25
+    sun.intensity=frame.hq?2.25:1.95
     lastRunning=running
     inspected=selected
     const labels:{x:number,y:number}[]=[]
@@ -204,6 +207,7 @@ export function world(frame:Frame, canvas:HTMLCanvasElement, sync:(pose:Pose)=>v
   }
   function dispose(){
     plugins.forEach(p=>p.dispose())
+    environment.dispose()
     controls.dispose()
     fleet.forEach(r=>r.tag.remove())
     room.children.forEach(m=>(m as T.InstancedMesh).dispose())
