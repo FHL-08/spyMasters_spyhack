@@ -4,7 +4,7 @@ Read [AGENTS.md](AGENTS.md), [the contract](ARCHITECTURE.md) and [your prompt](P
 
 | Owner | Branch | Exclusive scope | First output | At 14:08 UK |
 |---|---|---|---|---|
-| Astra | astra/brief, then astra/scene | Seven project docs, index.html, src/main.tsx, src/ui/, src/scene/, public/ | Matching fixture and two views | Brief published, scene pending |
+| Astra | astra/brief, then astra/scene | Seven project docs, index.html, src/main.tsx, src/ui/, src/scene/, public/ | Matching fixture and two views | Paired preview built locally, browser verification pending |
 | Neon lead | neon/engine | Root package files, TS/Vite/Vitest configs, src/contracts/, src/engine/ | Interface exports and headless loop | Requested, awaiting reply |
 | Neon 1 | neon/security | src/security/ including tests | Authenticated encrypted transport | Routing requested via Neon |
 | Neon 2 | neon/mobility | src/mobility/ including tests | Neighbours, cache visits and movement | Routing requested via Neon |

@@ -1,4 +1,4 @@
-import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial } from 'three'
+import { BoxGeometry, InstancedMesh, CylinderGeometry, Group, Mesh, MeshStandardMaterial } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // One world unit per cell. The rover points north (-Z) with its pivot on the floor.
@@ -13,7 +13,7 @@ export function createSceneKit() {
     w:number,h:number,d:number, geometry: BoxGeometry | CylinderGeometry = cube) {
     if (!paints.has(color)) paints.set(color, new MeshStandardMaterial({
       color, roughness: color === alloy ? .36 : .77, metalness: color === alloy ? .6 : .08,
-      emissive: color === mint ? mint : 0, emissiveIntensity: .6
+      emissive: color === mint || color === amber ? color : 0, emissiveIntensity: .6
     }))
     const mesh = new Mesh(geometry, paints.get(color))
     mesh.position.set(x,y,z)
@@ -71,6 +71,44 @@ export function createSceneKit() {
       piece(room,graphite,x,.018,z,.83,.008,.83)
       piece(room,amber,x,.024,z,.55,.006,.33)
       piece(room,graphite,x,.03,z,.39,.008,.08)
+    }
+    // Ribbed retaining walls, steam mains, pipe clamps and recessed work lights.
+    for (const z of [-.59,h-.41]) {
+      piece(room,graphite,(w-1)/2,.16,z,w,.68,.18)
+      for(const y of [.21,.44])
+        piece(room,y>.3?0xb06838:alloy,(w-1)/2,y,z,.086,w,.086,drum).rotation.z=Math.PI/2
+      for(let x=0;x<w;x+=2){
+        piece(room,graphite,x,.29,z,.14,.71,.32)
+        piece(room,amber,x,.665,z,.1,.02,.25)
+      }
+    }
+    for(const x of [-.58,w-.42]){
+      piece(room,graphite,x,.18,(h-1)/2,.17,.68,h)
+      for(let z=1;z<h;z+=3)piece(room,ivory,x,.53,z,.12,.025,.78)
+    }
+    for(const [x,z] of walls){
+      if((x*7+z)%5===0){
+        piece(room,graphite,x,.57,z,.75,.035,.56)
+        for(let i=-2;i<=2;i++)piece(room,alloy,x,.6,z+i*.1,.67,.04,.038)
+      }else if((x+z)%4===0){
+        for(let i=-1;i<=1;i++)piece(room,0xe5b153,x+i*.21,.57,z,.105,.024,.52).rotation.y=-.43
+      }
+    }
+    // Batch static pieces by geometry and finish, including the floor tiles.
+    const batches=new Map<string,Mesh[]>()
+    for(const child of room.children){
+      const mesh=child as Mesh
+      const key=mesh.geometry.uuid+(mesh.material as MeshStandardMaterial).uuid
+      if(!batches.has(key))batches.set(key,[])
+      batches.get(key)!.push(mesh)
+    }
+    room.clear()
+    for(const parts of batches.values()){
+      const sample=parts[0]!
+      const batch=new InstancedMesh(sample.geometry,sample.material,parts.length)
+      parts.forEach((part,i)=>{part.updateMatrix();batch.setMatrixAt(i,part.matrix)})
+      batch.castShadow=batch.receiveShadow=true
+      room.add(batch)
     }
     return room
   }

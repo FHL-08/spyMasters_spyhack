@@ -1,0 +1,144 @@
+import * as T from 'three'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {createSceneKit} from './models'
+import type {Frame} from '../ui/preview'
+
+export type Pose={position:T.Vector3,target:T.Vector3,zoom:number}
+export function world(frame:Frame, canvas:HTMLCanvasElement, sync:(pose:Pose)=>void){
+  const kit=createSceneKit(), scene=new T.Scene()
+  const [w,h]=frame.size, cx=(w-1)/2, cz=(h-1)/2
+  const room=kit.facility(frame.size,frame.walls,frame.drops)
+  scene.add(room,new T.HemisphereLight(0xdcefff,0x626477,1.35))
+  const sun=new T.DirectionalLight(0xffecd5,2.25)
+  sun.position.set(cx-5,10,cz+4)
+  sun.target.position.set(cx,0,cz)
+  sun.castShadow=true
+  const span=Math.max(w,h)
+  Object.assign(sun.shadow.camera,{left:-span,right:span,top:span,bottom:-span})
+  sun.shadow.mapSize.set(1024,1024)
+  sun.shadow.normalBias=.018
+  scene.add(sun,sun.target)
+  for(const x of [1,w-2]){
+    const light=new T.PointLight(0xff9236,12,6)
+    light.position.set(x,1.6,cz)
+    scene.add(light)
+  }
+  const camera=new T.OrthographicCamera(-10,10,6,-6,.1,200)
+  const controls=new OrbitControls(camera,canvas)
+  controls.minZoom=.5
+  controls.maxZoom=5
+  controls.maxPolarAngle=1.38
+  controls.target.set(cx,0,cz)
+  camera.position.set(cx+3,22,cz+15)
+  controls.update()
+  controls.saveState()
+  let applying=false
+  controls.addEventListener('change',()=>{
+    if(!applying)sync({position:camera.position.clone(),target:controls.target.clone(),zoom:camera.zoom})
+  })
+  function apply(p:Pose){
+    applying=true
+    camera.position.copy(p.position)
+    controls.target.copy(p.target)
+    camera.zoom=p.zoom
+    camera.updateProjectionMatrix()
+    controls.update()
+    applying=false
+  }
+  const ring=new T.Mesh(new T.RingGeometry(.56,.61,48),new T.MeshBasicMaterial({color:0xffda76}))
+  ring.rotation.x=-Math.PI/2
+  scene.add(ring)
+  const fleet=frame.robots.map(r=>{
+    const rover=kit.rover(r.id)
+    rover.body.position.set(r.cell[0],.04,r.cell[1])
+    scene.add(rover.body)
+    const tag=document.createElement('button')
+    tag.className='marker'
+    tag.setAttribute('aria-label','Inspect '+r.id)
+    canvas.parentElement!.append(tag)
+    return {...rover,tag}
+  })
+  const edges=frame.robots.flatMap((a,i)=>frame.robots.slice(i+1).map((b,k)=>{
+    const line=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]),
+      new T.LineDashedMaterial({dashSize:.14,gapSize:.14,transparent:true}))
+    const pulse=new T.Mesh(new T.SphereGeometry(.085,8,6),new T.MeshBasicMaterial())
+    scene.add(line,pulse)
+    return {a:a.id,b:b.id,i,j:i+k+1,line,pulse,last:-1}
+  }))
+  let previous=frame, width=0,height=0,start=0
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  const pos=new T.Vector3()
+  function draw(next:Frame, selected:string, fault:boolean, pick:(id:string)=>void, running:boolean){
+    const now=performance.now()
+    if(next!==frame){previous=frame;frame=next;start=now}
+    if(width!==canvas.clientWidth||height!==canvas.clientHeight){
+      width=canvas.clientWidth;height=canvas.clientHeight
+      const aspect=width/Math.max(1,height)
+      const half=Math.max((w+.14*h+1)/aspect,h*.85+w*.12+1.6)/2
+      camera.left=-half*aspect;camera.right=half*aspect
+      camera.top=half;camera.bottom=-half
+      camera.updateProjectionMatrix()
+    }
+    camera.updateMatrixWorld()
+    const t=reduced.matches?1:Math.min(1,(now-start)/540)
+    for(const [i,r] of frame.robots.entries()){
+      const {body,wheels,scanner,tag}=fleet[i]!
+      const [x,z]=previous.robots[i]!.cell, dx=r.cell[0]-x,dz=r.cell[1]-z
+      const f=Math.abs(dx)+Math.abs(dz)>1?1:t*t*(3-2*t)
+      body.position.set(x+dx*f,.04,z+dz*f)
+      if(dx||dz){
+        body.rotation.y=Math.atan2(-dx,-dz)
+        wheels.forEach(wheel=>wheel.rotation.x=-f*Math.PI*2)
+      }
+      if(r.active && running && !reduced.matches) scanner.rotation.y=Math.sin(now*.002+i)*1.15
+      if(selected===r.id)ring.position.set(body.position.x,.08,body.position.z)
+      pos.copy(body.position);pos.y=1
+      pos.project(camera)
+      tag.style.transform='translate(-50%,-50%) translate('+((pos.x+1)*width/2)+'px,'+((1-pos.y)*height/2)+'px)'
+      if(tag.dataset.tick!==String(frame.tick)||tag.dataset.selected!==selected){
+        tag.dataset.tick=String(frame.tick)
+        tag.dataset.selected=selected
+        tag.className='marker'+(r.id===selected?' selected':'')+(!r.active?' down':fault&&r.id==='A'?' fault':'')
+        tag.textContent=r.id+(!r.active?' ×':fault&&r.id==='A'?' !':'')
+        tag.onclick=()=>pick(r.id)
+      }
+    }
+    for(const edge of edges){
+      const {a,b,i,j,line,pulse}=edge
+      const live=frame.links.some(l=>l.includes(a)&&l.includes(b))
+      if(live)edge.last=frame.tick
+      line.visible=live || (edge.last>=0 && frame.tick-edge.last===1)
+      pulse.visible=false
+      if(!line.visible)continue
+      const u=fleet[i]!.body.position,v=fleet[j]!.body.position
+      const attr=line.geometry.getAttribute('position')
+      attr.setXYZ(0,u.x,.72,u.z);attr.setXYZ(1,v.x,.72,v.z);attr.needsUpdate=true
+      line.geometry.computeBoundingSphere()
+      line.computeLineDistances()
+      const receipt=(index:number,sender:string)=>frame.robots[index]!.evidence.find(e=>e.sender===sender)
+      const forward=receipt(j,a),back=receipt(i,b)
+      const report=forward??back
+      const bad=report?.claim.vote==='blocked'&&report.claim.origin==='A'&&fault
+      line.material.color.setHex(!live?0xffbf57:bad?0xff5346:0x67ffe0)
+      line.material.opacity=report?.claim ? .98 : .44
+      line.material.gapSize=live?0:.14
+      if(live && report && t<1 && !previous.robots[forward?j:i]!.evidence.some(e=>
+        e.sender===report.sender && e.claim.origin===report.claim.origin && e.claim.seq===report.claim.seq)){
+        pulse.visible=true
+        pulse.position.lerpVectors(u,v,forward?t:1-t);pulse.position.y=.72
+        pulse.material.color.copy(line.material.color)
+      }
+    }
+  }
+  function dispose(){
+    controls.dispose()
+    fleet.forEach(r=>r.tag.remove())
+    room.children.forEach(m=>(m as T.InstancedMesh).dispose())
+    for(const m of [ring,...edges.flatMap(e=>[e.line,e.pulse])]){
+      m.geometry.dispose();m.material.dispose()
+    }
+    sun.shadow.dispose()
+    kit.dispose()
+  }
+  return {scene,camera,draw,dispose,apply,home:()=>controls.reset()}
+}

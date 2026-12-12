@@ -24,3 +24,9 @@ Verified remote brief commit 5f9110a on astra/brief, local Markdown links and gi
 ## Scene checkpoint · 12 December
 
 Owen confirms Neon is running. Check current remote branches before integration. Astra started src/scene/models.ts on astra/scene. createSceneKit() provides rover(id), facility(size,walls,drops) and dispose(). Units are grid cells with north along -Z. A temporary TypeScript/Three.js install outside the repo passed strict compilation and a Node geometry smoke check for six rovers, bounds and a sample facility. No browser render, UI or engine integration verified yet. Next build two linked views in React Three Fiber using the v1 fixture. Reuse the kit, dispose shared resources once, and avoid touching Neon's package files.
+
+## 14:36 UK · paired preview · astra/scene
+
+Fixture c1518e0 reproduced F's 3 blocked / 2 clear versus 1 blocked / 2 clear after two faulty ticks. The next commit adds index.html, React controls, paired Three.js scenes, camera sharing and the v1 session adapter. Vite selects src/engine/index.ts at build time if present. Restart after integrating Neon. Security stays unverified pending transport review. The preview is a scripted illustration with no drop transport or benchmark.
+
+Local React + direct Three.js test build passed strict TypeScript and bundling with a temporary rendering and state adapter. Fiber, Zustand, Vite and Neon are unavailable here. No browser result verified. Local HTTP binding was denied and the in-app browser blocks file URLs. GitHub and npm DNS failed. Astra needs a connected checkout to push and run the full build, tests and 1280 × 720 rehearsal. Discord was unavailable.
