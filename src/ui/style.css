@@ -56,3 +56,12 @@ footer button{min-height:26px;font-size:12px}
 .marker[data-side=below]::after{bottom:100%}
 .marker.selected{z-index:1}
 .marker.selected::after{background:var(--gold)}
+.offline{margin-left:auto;color:var(--gold);font-size:17px}
+.blackout>div{filter:brightness(.88) sepia(.23)}
+.map .coords{color:var(--gold);font:bold 15px monospace}
+main .mlog-toggle{position:static;float:right;margin:5px 0 0 12px}
+main .mlog input[type=checkbox]{width:auto}
+main .mlog label{min-width:auto}
+nav{flex-wrap:wrap}
+nav button{padding-inline:8px}
+@media(max-width:1280px){nav input{width:85px}nav label:first-of-type{min-width:185px}footer{font-size:10px}.offline{font-size:14px}}

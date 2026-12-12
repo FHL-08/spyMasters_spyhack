@@ -7,13 +7,14 @@ import type {Control,Frame} from './contracts'
 import {createEngine} from './engine'
 import {groupReceipts,incidentControls} from './ui/incident'
 import {session,type Pair} from './ui/session'
+import {MessageLog} from './ui/MessageLog'
 import './ui/style.css'
 
 const useInspector=create<{selected:string,pick:(id:string)=>void}>(set=>({
   selected:'F',pick:selected=>set({selected})
 }))
 const metrics=['wrong','unresolved','visited','sent','rejected'] as const
-const captions=['Wrong','Unresolved','Cells visited','Sent','Rejected']
+const captions=['Wrong','Unresolved','Cells visited','Sealed envelopes','Rejected']
 function Panel({frame,rig,fault,running,index}:{frame:Frame,rig:Rig,fault:boolean,running:boolean,index:number}){
   const {selected,pick}=useInspector()
   const robot=frame.robots.find(r=>r.id===selected)!
@@ -21,13 +22,13 @@ function Panel({frame,rig,fault,running,index}:{frame:Frame,rig:Rig,fault:boolea
   const rows=groupReceipts(robot.evidence)
   return <section>
     <div className="title"><span className="number">0{index+1}</span>
-      <h2>{index?'By original observer':'By sender'}</h2>
+      <h2>{index?'Our solution · provenance-aware':'Conventional · majority by sender'}</h2>
       <span className="contact">{frame.links.length} LINKS</span>
     </div>
-    <div className="map">
+    <div className={frame.hq?'map':'map blackout'}>
       <Viewport {...{frame,selected,fault,pick,running,rig}}/>
       <small className="sector">B–04 &nbsp; / &nbsp; {frame.hq?'HQ ONLINE':'HQ BLACKOUT'}</small>
-      <small className="coords">{robot.evidence.length} RECEIPTS / {new Set(rows.map(r=>r.sender)).size} SENDERS / {new Set(rows.map(r=>r.claim.origin)).size} ORIGINS</small>
+      <small className="coords">{new Set(rows.map(r=>r.sender)).size} reports · {new Set(rows.map(r=>r.claim.origin)).size} witnesses</small>
     </div>
     <div className="stats">{metrics.map((key,i)=><div key={key}>
       <b className={frame.metrics[key]&&(key==='wrong'||key==='rejected')?'alert':''}>{frame.metrics[key]}</b>
@@ -38,6 +39,9 @@ function Panel({frame,rig,fault,running,index}:{frame:Frame,rig:Rig,fault:boolea
       <span>{blocked} blocked &nbsp; · &nbsp; {clear} clear</span>
     </div>
     <div className="history">
+      {frame.rejections?.map((event,i)=><div className="alert" key={i}>
+        T+{event.tick} · Claimed sender {event.sender} → {event.recipient} · {event.reason} · altered copy rejected and counted
+      </div>)}
       <div className="row heading"><span>Origin → Sender → Unit</span><span>Cell</span><span>Age</span><span>Report</span></div>
       {rows.map(({sender,claim,copies},i)=><div key={i} className="row">
         <span className={claim.origin==='A' && claim.vote==='blocked' && fault?'alert':''}>
@@ -114,16 +118,18 @@ function App(){
     <header><div className="insignia">✥</div><div>
       <small>RESCUE COMMAND &nbsp; / &nbsp; OPERATOR VIEW</small>
       <h1>Operation Dead Drop</h1></div>
-      <div className="badge">Simulation · Web Crypto</div>
+      {left && !left.hq && <strong className="offline">HQ OFFLINE — robots on their own</strong>}
+      <div className="badge">Signed + encrypted · simulated</div>
       <div className="clock"><small>SEED 42 &nbsp; / &nbsp; {running?'RUNNING':'PAUSED'}</small>
         <strong>T + {String(left?.tick??0).padStart(4,'0')}</strong></div></header>
     {error&&<div role="alert">{error} <button onClick={()=>reset()}>Retry</button></div>}
     {frames&&left&&robot&&<>
       <nav>
         <button disabled={busy} className={!left.hq?'warning':''} onClick={()=>step({type:'hq',online:!left.hq})}>
-          {left.hq?'◉  Cut HQ':'○  Restore HQ'}</button>
+          {left.hq?'◉  Go Dark':'○  Restore HQ'}</button>
         <button disabled={busy} className={fault?'fault':''} onClick={()=>step({type:'fault',id:'A',on:!fault})}>
-          {fault?'!  Clear fault A':'△  Fault A'}</button>
+          {fault?'!  Clear fault A':'△  Double Agent'}</button>
+        <button disabled={busy} title="Inject an altered copy alongside A’s next transmission" onClick={()=>step({type:'tamper',id:'A'})}>Tamper A</button>
         <button className="primary" onClick={()=>run(!running)}>{running?'Ⅱ  Pause':'▶  Play'}</button>
         <button disabled={busy||running} onClick={()=>step()}>Step ›</button>
         <button disabled={busy} onClick={()=>reset()}>Reset</button>
@@ -134,11 +140,12 @@ function App(){
         <label>Inspect <select value={selected} onChange={e=>pick(e.target.value)}>
           {left.robots.map(r=><option key={r.id}>{r.id}</option>)}</select></label>
         <button disabled={busy} onClick={()=>step({type:'disable',id:selected,on:robot.active})}>
-          {robot.active?'Disable':'Restore'} {selected}</button>
+          {robot.active?'Agent Down':'Restore'} {selected}</button>
       </nav>
       <div className="pair">{frames.map((frame,index)=><Panel key={frame.policy} {...{frame,index,rig,fault,running}}/>)}</div>
+      <MessageLog frame={frames[1]} selected={selected}/>
       <footer><span><i>━━</i> Contact &nbsp; <em>┄┄</em> Lost &nbsp; <em>▣</em> Locker &nbsp; <span className="alert">●</span> Fault trace</span>
-        <span>Changes advance one tick · Drag to orbit · Right-drag to pan · Scroll to zoom</span>
+        <span>No independent obstacle sensor · Drag to orbit · Right-drag to pan · Scroll to zoom</span>
         <button onClick={()=>rig.views.values().next().value?.home()}>Home view</button></footer>
     </>}
   </main>

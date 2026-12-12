@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {hqBeacon} from './hq'
 import {createSceneKit} from './models'
 import type {Frame} from '../contracts'
 
@@ -8,6 +9,8 @@ export function world(frame:Frame, canvas:HTMLCanvasElement, sync:(pose:Pose)=>v
   const kit=createSceneKit(), scene=new T.Scene()
   const [w,h]=frame.size, cx=(w-1)/2, cz=(h-1)/2
   const room=kit.facility(frame.size,frame.walls,frame.drops)
+  const hq=hqBeacon(frame)
+  scene.add(hq.object)
   scene.add(room,new T.HemisphereLight(0xdcefff,0x626477,1.35))
   const sun=new T.DirectionalLight(0xffecd5,2.25)
   sun.position.set(cx-5,10,cz+4)
@@ -164,6 +167,7 @@ export function world(frame:Frame, canvas:HTMLCanvasElement, sync:(pose:Pose)=>v
         tag.onclick=()=>pick(r.id)
       }
     }
+    hq.update(frame,fleet.map(r=>r.body.position))
     for(const edge of edges){
       const {a,b,i,j,line,pulse}=edge
       const live=frame.links.some(l=>l.includes(a)&&l.includes(b))
@@ -198,6 +202,7 @@ export function world(frame:Frame, canvas:HTMLCanvasElement, sync:(pose:Pose)=>v
     return true
   }
   function dispose(){
+    hq.dispose()
     controls.dispose()
     fleet.forEach(r=>r.tag.remove())
     room.children.forEach(m=>(m as T.InstancedMesh).dispose())

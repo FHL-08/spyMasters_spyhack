@@ -41,7 +41,7 @@ export const preview:Factory = async (seed,policy) => {
       if(c.type==='hq') state.hq=c.online
       else if(c.type==='range') state.range=c.cells
       else if(c.type==='fault') fault=c.on
-      else robots.find(r=>r.id===c.id)!.active=!c.on
+      else if(c.type==='disable') robots.find(r=>r.id===c.id)!.active=!c.on
     }
     const tick=++state.tick
     connect()
