@@ -38,3 +38,9 @@ Merged locally available origin/neon/engine c26d91a at ec4e4a8. No edits to Neon
 Use Replay incident to apply HQ loss and fault A together on tick 1 and pause on tick 2. F has six receipts, five senders and three origins. The repeated direct A entry is displayed with ×2. Sender votes blocked 3–2, origin votes clear 2–1. Both F positions are [5,5]. Co-located models are scaled and offset within their shared cell for clarity. Do not claim different routes. Across ten combined runs, 90 scheduled checks per policy, sender had 10 wrong and 20 unresolved, origin had 0 wrong and 27 unresolved. Trajectories diverged in 0/10. Neon should check movement feedback. V1 frames lack rejection reasons and cache delivery markers. No live tamper switch is presented. The synthetic preview remains isolated to tests.
 
 The local dist/DeadDrop.html inlines the production bundle. A fresh Vite build replaces dist, so keep a copy before rebuilding. Next owner Astra for the browser rehearsal and remote push.
+
+## 16:42 UK · Claude HQ integration · astra/scene · 223f19a
+
+Integrated exact 55fb8ec (includes Neon 74ad655) and wired HQ beacon, dispatch updates, Messages on the origin frame, Go Dark, Double Agent, Agent Down and Tamper A. Fixed preview type narrowing. Use Reset then Tamper A to inject an altered copy alongside normal traffic. Inspect the rejection in the evidence panel. Replay incident is a separate demonstration. See RESULTS.md for updated trajectory and abstention results, superseding the 15:16 numbers.
+
+Production build passed with the existing size warning (npm run build -- --outDir dist/hq). npm test -- --run passed 83/83 across 11 files. Browser rehearsal on this exact integration remains with Claude HQ. Push failed on GitHub DNS. The new standalone build is dist/hq/DeadDrop.html. Older dist root snapshots predate the merge.
