@@ -6,8 +6,8 @@ const css=`
 .mlog-toggle{position:fixed;right:18px;bottom:52px;z-index:40;font:600 13px/1 ui-monospace,monospace;
   padding:9px 14px;border-radius:6px;border:1px solid #ffcf72;background:#1d2329;color:#ffcf72;cursor:pointer}
 .mlog-toggle:focus-visible,.mlog button:focus-visible{outline:2px solid #fff;outline-offset:2px}
-.mlog{position:fixed;top:0;right:0;bottom:0;width:min(560px,46vw);z-index:50;display:flex;flex-direction:column;
-  background:#14191dee;border-left:1px solid #3a444c;color:#e8e1d2;font:12px/1.45 ui-monospace,monospace;
+.mlog{position:fixed;top:0;right:0;bottom:0;width:min(680px,56vw);z-index:50;display:flex;flex-direction:column;
+  background:#14191d;border-left:1px solid #3a444c;color:#e8e1d2;font:12px/1.45 ui-monospace,monospace;
   box-shadow:-12px 0 30px #0008}
 .mlog header{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #2c353c}
 .mlog h2{font-size:14px;margin:0;flex:1;letter-spacing:.06em}
@@ -15,7 +15,7 @@ const css=`
 .mlog header button{background:none;border:1px solid #4a555e;border-radius:4px;padding:4px 9px;cursor:pointer}
 .mlog .note{padding:9px 14px;color:#b9b2a3;border-bottom:1px solid #2c353c}
 .mlog .note b{color:#ffcf72;font-weight:600}
-.mlog .head,.mlog .msg{display:grid;grid-template-columns:44px 1fr 1.25fr;gap:10px;padding:5px 14px}
+.mlog .head,.mlog .msg{display:grid;grid-template-columns:34px 1fr 1.35fr;gap:10px;padding:5px 14px}
 .mlog .head{color:#8d978f;font-size:11px;text-transform:uppercase;border-bottom:1px solid #2c353c}
 .mlog .rows{overflow:auto;flex:1}
 .mlog .tick{padding:6px 14px 2px;color:#8d978f;font-size:11px;border-top:1px solid #222a30}
@@ -33,7 +33,7 @@ const tints:Record<string,string>={A:'#ff5346',B:'#9fb4ff',C:'#d49cff',D:'#67ffe
 // paired views, e.g. <MessageLog frame={frames[1]} selected={selected}/>.
 export function MessageLog({frame,selected}:{frame:Frame,selected:string}){
   const [open,setOpen]=useState(false)
-  const [onlySelected,setOnly]=useState(false)
+  const [onlySelected,setOnly]=useState(true)
   const prev=useRef<Frame|null>(null)
   const [log,setLog]=useState<Message[]>([])
   useEffect(()=>{
@@ -74,7 +74,7 @@ export function MessageLog({frame,selected}:{frame:Frame,selected:string}){
               : <span>{m.relayed
                   ? <span className="echo">echo of {m.origin}: </span>
                   : <span>{m.origin} saw: </span>}
-                  [{m.cell!.join(',')}] <b className={m.vote}>{m.vote!.toUpperCase()}</b> · #{m.seq} · ✓ signature</span>}
+                  [{m.cell!.join(',')}] <b className={m.vote}>{m.vote!.toUpperCase()}</b> · #{m.seq} · ✓ signed</span>}
           </div>)}
         </div>)}
       </div>
