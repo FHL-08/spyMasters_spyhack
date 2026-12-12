@@ -204,16 +204,22 @@ export function isKnownRobotId(id: string): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Paired Scenario Schedules (4 Conditions × Seeds 42–51)
+// Paired Scenario Schedules (5 Conditions × Seeds 42–51)
 // ---------------------------------------------------------------------------
 
-export type ConditionId = 'clean' | 'outage-only' | 'fault-only' | 'combined'
+export type ConditionId =
+  | 'clean'
+  | 'outage-only'
+  | 'fault-only'
+  | 'combined'
+  | 'tamper'
 
 export const ALL_CONDITIONS: readonly ConditionId[] = [
   'clean',
   'outage-only',
   'fault-only',
   'combined',
+  'tamper',
 ] as const
 
 export interface ScheduledControl {
@@ -280,6 +286,24 @@ export const SCENARIO_SCHEDULES: Readonly<Record<ConditionId, ScenarioSchedule>>
       { tick: 6, controls: [{ type: 'range', cells: 3 }] },
       { tick: 12, controls: [{ type: 'range', cells: 0 }] },
       { tick: 16, controls: [{ type: 'range', cells: 3 }] },
+    ],
+  },
+  tamper: {
+    condition: 'tamper',
+    description:
+      'Faulty sensor on A and one-shot ciphertext tamper on A at tick 1, with HQ cut at tick 4.',
+    totalTicks: DEFAULT_TOTAL_TICKS,
+    decisionTicks: FIXED_DECISION_TICKS,
+    events: [
+      {
+        tick: 1,
+        controls: [
+          { type: 'hq', online: true },
+          { type: 'fault', id: 'A', on: true },
+          { type: 'tamper', id: 'A' },
+        ],
+      },
+      { tick: 4, controls: [{ type: 'hq', online: false }] },
     ],
   },
 }

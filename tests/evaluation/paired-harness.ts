@@ -426,6 +426,9 @@ export function normalizeFrameForReproducibility(frame: Frame): Frame {
     drops: frame.drops.map((d) => [d[0], d[1]]),
     links: frame.links.map(([a, b]) => [a, b]),
     metrics: { ...frame.metrics },
+    ...(frame.rejections !== undefined
+      ? { rejections: frame.rejections.map((r) => ({ ...r })) }
+      : {}),
     robots: frame.robots.map((r) => ({
       id: r.id,
       cell: [r.cell[0], r.cell[1]],
@@ -666,7 +669,7 @@ function compareNormalizedFrames(a: readonly Frame[], b: readonly Frame[]): stri
 
 /**
  * Execute the full paired evaluation across the provided seeds (default 42–51)
- * and all 4 conditions ('clean', 'outage-only', 'fault-only', 'combined').
+ * and all 5 conditions ('clean', 'outage-only', 'fault-only', 'combined', 'tamper').
  *
  * Asserts:
  * 1. No unearned global knowledge / frame invariant violations on any frame.
@@ -702,6 +705,7 @@ export async function runPairedEvaluation(
     'outage-only': createEmptyAggregate('outage-only'),
     'fault-only': createEmptyAggregate('fault-only'),
     combined: createEmptyAggregate('combined'),
+    tamper: createEmptyAggregate('tamper'),
   }
 
   for (const condition of conditions) {
