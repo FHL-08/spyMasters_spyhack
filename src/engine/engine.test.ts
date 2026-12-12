@@ -45,7 +45,7 @@ describe('Operation Dead Drop integrated engine', () => {
     expect(senderAt2.metrics.rejected).toBe(0)
   })
 
-  it('produces visible physical route divergence on seed 42 when F routes around vs through [6,5]', async () => {
+  it('turns away north at tick 2 under sender while proceeding east toward [6,5] under origin on seed 42', async () => {
     const controls: Record<number, Control[]> = {
       1: [{ type: 'fault', id: 'A', on: true }],
       4: [{ type: 'hq', online: false }],

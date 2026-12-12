@@ -33,17 +33,17 @@ export function createPrng(seed: number): () => number {
  * Layout (12x10 grid, north is -z):
  * - A central wall divides the west and east wings except for:
  *   1. The direct central corridor at [6, 5] (physically 'clear', contested by A's faulty sensor).
- *   2. A northern detour corridor at [6, 1] and southern detour at [6, 8].
+ *   2. A northern detour corridor at [6, 2] and southern detour at [6, 9].
  * - Dead drop checkpoints at [4, 5] (west) and [7, 5] (east) allow asynchronous relay when HQ is cut.
  * - Six robots A-F:
- *   - A starts adjacent to [6, 5] (west) with faulty sensor enabled by default on seed 42,
- *     emitting a validly signed 'blocked' claim for [6, 5].
+ *   - A starts adjacent to [6, 5] (west) with faulty sensor toggleable via control,
+ *     emitting a validly signed 'blocked' claim for [6, 5] when faulty.
  *   - B and C relay A's signed claim (origin='A', sender='B'/'C') toward F and the west drop [4, 5].
- *   - D and E independently sense [6, 5] from the east/north-east with healthy sensors,
+ *   - D and E independently sense [6, 5] from the east/corridor with healthy sensors,
  *     emitting validly signed 'clear' claims (origin='D'/'E') and relaying to F / east drop.
- *   - F approaches [6, 5] from the west/south-west, receives all 5 verified reports (3 blocked by sender
- *     vs 2 clear; 1 blocked by origin vs 2 clear), and routes through [6, 5] under 'origin' or detours
- *     around [6, 5] under 'sender'.
+ *   - F approaches [6, 5] from the west, receives all 5 verified reports at tick 2 (3 blocked by sender
+ *     vs 2 clear; 1 blocked by origin vs 2 clear), turning away north under 'sender' while proceeding
+ *     east toward [6, 5] under 'origin'.
  */
 export function buildScenario(seed: number): ScenarioConfig {
   const intSeed = Number.isFinite(seed) ? Math.trunc(seed) : 42
@@ -81,8 +81,8 @@ export function buildScenario(seed: number): ScenarioConfig {
     cellKey([7, 5]),
     cellKey([3, 5]),
     cellKey([2, 5]),
-    cellKey([6, 1]),
-    cellKey([6, 8]),
+    cellKey([6, 2]),
+    cellKey([6, 9]),
   ])
 
   if (intSeed !== 42) {
