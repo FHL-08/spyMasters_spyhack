@@ -454,4 +454,21 @@ describe('CC1 Security & Transport (createSecurityNetwork)', () => {
       nodeA.signClaim(makeClaim({ run: 'other-run', origin: 'A' }))
     ).rejects.toThrow()
   })
+
+  it('pads ciphertexts to a constant length so passive observers cannot distinguish clear vs blocked', async () => {
+    const net = await createSecurityNetwork('run-42', ROBOT_IDS)
+    const nodeA = net.getNode('A')!
+
+    const clearSingle = await nodeA.signClaim(
+      makeClaim({ origin: 'A', seq: 1, tick: 2, cell: [3, 4], vote: 'clear' })
+    )
+    const blockedDouble = await nodeA.signClaim(
+      makeClaim({ origin: 'A', seq: 99, tick: 42, cell: [11, 10], vote: 'blocked' })
+    )
+
+    const envClear = await nodeA.sealEnvelope(clearSingle, 'F')
+    const envBlocked = await nodeA.sealEnvelope(blockedDouble, 'F')
+
+    expect(envClear.ciphertext.length).toBe(envBlocked.ciphertext.length)
+  })
 })

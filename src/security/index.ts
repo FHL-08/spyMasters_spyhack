@@ -445,12 +445,22 @@ function createSecurityNode(
       'encrypt'
     )
 
-    const plaintext = encodeUtf8(
+    const rawPlaintext = encodeUtf8(
       JSON.stringify({
         claim: parsed.claim,
         originSignature: parsed.originSignature,
       })
     )
+    const PADDED_PLAINTEXT_BYTES = 512
+    if (4 + rawPlaintext.byteLength > PADDED_PLAINTEXT_BYTES) {
+      throw new Error('SignedClaim exceeds fixed padded plaintext budget')
+    }
+    const paddedBuffer = new ArrayBuffer(PADDED_PLAINTEXT_BYTES)
+    const paddedView = new DataView(paddedBuffer)
+    paddedView.setUint32(0, rawPlaintext.byteLength, false)
+    const plaintext = new Uint8Array(paddedBuffer)
+    plaintext.set(rawPlaintext, 4)
+
     const aad = buildAadBytes(run, envelopeId, privateIdentity.id, recipient)
 
     const ciphertextBuffer = await subtle.encrypt(
@@ -567,7 +577,16 @@ function createSecurityNode(
 
     let parsedPayload: unknown
     try {
-      const decodedText = textDecoder.decode(plaintextBytes)
+      const PADDED_PLAINTEXT_BYTES = 512
+      if (plaintextBytes.byteLength !== PADDED_PLAINTEXT_BYTES) {
+        return reject('malformed')
+      }
+      const paddedView = new DataView(plaintextBytes)
+      const rawLength = paddedView.getUint32(0, false)
+      if (4 + rawLength > PADDED_PLAINTEXT_BYTES) {
+        return reject('malformed')
+      }
+      const decodedText = textDecoder.decode(new Uint8Array(plaintextBytes, 4, rawLength))
       parsedPayload = JSON.parse(decodedText) as unknown
     } catch {
       return reject('malformed')
