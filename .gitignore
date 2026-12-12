@@ -1,0 +1,25 @@
+# Secrets & environment
+.env
+.env.*
+!.env.example
+
+# Nested third-party repos
+abliterated/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node / JS
+node_modules/
+.next/
+dist/
+build/
+
+# OS & editor
+.DS_Store
+*.swp
+*.swo
