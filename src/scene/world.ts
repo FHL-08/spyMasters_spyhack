@@ -29,14 +29,16 @@ export function world(frame:Frame, canvas:HTMLCanvasElement, sync:(pose:Pose)=>v
   controls.maxZoom=5
   controls.maxPolarAngle=1.38
   controls.target.set(cx,0,cz)
-  camera.position.set(cx+3,22,cz+15)
+  camera.position.set(cx+1.6,18,cz+18)
   controls.update()
   controls.saveState()
-  let applying=false
+  let applying=false, dirty=true
   controls.addEventListener('change',()=>{
+    dirty=true
     if(!applying)sync({position:camera.position.clone(),target:controls.target.clone(),zoom:camera.zoom})
   })
   function apply(p:Pose){
+    dirty=true
     applying=true
     camera.position.copy(p.position)
     controls.target.copy(p.target)
@@ -45,9 +47,29 @@ export function world(frame:Frame, canvas:HTMLCanvasElement, sync:(pose:Pose)=>v
     controls.update()
     applying=false
   }
+  // Stencilled bay numbers stay attached to the concrete during camera moves.
+  const stencils=Array.from({length:3},(_,index)=>{
+    const plate=document.createElement('canvas')
+    plate.width=256;plate.height=96
+    const paint=plate.getContext('2d')!
+    paint.fillStyle='#273037'
+    paint.fillRect(0,0,256,96)
+    paint.fillStyle='#ffcf72'
+    paint.font='bold 82px monospace'
+    paint.fillText('B-0'+(index+1),27,77)
+    const map=new T.CanvasTexture(plate)
+    map.colorSpace=T.SRGBColorSpace
+    const sign=new T.Mesh(new T.PlaneGeometry(1.65,.62),new T.MeshBasicMaterial({map}))
+    sign.rotation.x=-Math.PI/2
+    sign.position.set(1+(w-3)*index/2,.64,0)
+    scene.add(sign)
+    return sign
+  })
   const ring=new T.Mesh(new T.RingGeometry(.56,.61,48),new T.MeshBasicMaterial({color:0xffda76}))
   ring.rotation.x=-Math.PI/2
   scene.add(ring)
+  const trail=new T.Mesh(new T.BoxGeometry(.16,.025,1),new T.MeshBasicMaterial({color:0xffda76}))
+  scene.add(trail)
   const fleet=frame.robots.map(r=>{
     const rover=kit.rover(r.id)
     rover.body.position.set(r.cell[0],.04,r.cell[1])
@@ -61,26 +83,39 @@ export function world(frame:Frame, canvas:HTMLCanvasElement, sync:(pose:Pose)=>v
   const edges=frame.robots.flatMap((a,i)=>frame.robots.slice(i+1).map((b,k)=>{
     const line=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]),
       new T.LineDashedMaterial({dashSize:.14,gapSize:.14,transparent:true}))
+    line.computeLineDistances()
     const pulse=new T.Mesh(new T.SphereGeometry(.085,8,6),new T.MeshBasicMaterial())
     scene.add(line,pulse)
     return {a:a.id,b:b.id,i,j:i+k+1,line,pulse,last:-1}
   }))
-  let previous=frame, width=0,height=0,start=0
+  let previous=frame, width=0,height=0,start=0, inspected=''
+  let lastRunning=false
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const pos=new T.Vector3()
   function draw(next:Frame, selected:string, fault:boolean, pick:(id:string)=>void, running:boolean){
     const now=performance.now()
-    if(next!==frame){previous=frame;frame=next;start=now}
+    if(next!==frame){
+      dirty=true
+      previous=next.tick===frame.tick+1?frame:next
+      frame=next
+      start=now
+      if(next.tick===0)edges.forEach(edge=>edge.last=-1)
+    }
     if(width!==canvas.clientWidth||height!==canvas.clientHeight){
+      dirty=true
       width=canvas.clientWidth;height=canvas.clientHeight
       const aspect=width/Math.max(1,height)
-      const half=Math.max((w+.14*h+1)/aspect,h*.85+w*.12+1.6)/2
+      const half=Math.max((w+.12*h+1)/aspect,h*.72+w*.064+1.98)/2
       camera.left=-half*aspect;camera.right=half*aspect
       camera.top=half;camera.bottom=-half
       camera.updateProjectionMatrix()
     }
     camera.updateMatrixWorld()
     const t=reduced.matches?1:Math.min(1,(now-start)/540)
+    if(!dirty && !running && !lastRunning && inspected===selected)return false
+    dirty=t<1
+    lastRunning=running
+    inspected=selected
     for(const [i,r] of frame.robots.entries()){
       const {body,wheels,scanner,tag}=fleet[i]!
       const [x,z]=previous.robots[i]!.cell, dx=r.cell[0]-x,dz=r.cell[1]-z
@@ -91,10 +126,16 @@ export function world(frame:Frame, canvas:HTMLCanvasElement, sync:(pose:Pose)=>v
         wheels.forEach(wheel=>wheel.rotation.x=-f*Math.PI*2)
       }
       if(r.active && running && !reduced.matches) scanner.rotation.y=Math.sin(now*.002+i)*1.15
-      if(selected===r.id)ring.position.set(body.position.x,.08,body.position.z)
-      pos.copy(body.position);pos.y=1
+      if(selected===r.id){
+        ring.position.set(body.position.x,.08,body.position.z)
+        trail.visible=Math.abs(dx)+Math.abs(dz)===1
+        trail.scale.z=f
+        trail.position.set(x+dx*f/2,.06,z+dz*f/2)
+        trail.rotation.y=body.rotation.y
+      }
+      pos.copy(body.position);pos.y=.52
       pos.project(camera)
-      tag.style.transform='translate(-50%,-50%) translate('+((pos.x+1)*width/2)+'px,'+((1-pos.y)*height/2)+'px)'
+      tag.style.transform='translate(-50%,-50%) translate('+((pos.x+1)*width/2)+'px,'+((1-pos.y)*height/2-17)+'px)'
       if(tag.dataset.tick!==String(frame.tick)||tag.dataset.selected!==selected){
         tag.dataset.tick=String(frame.tick)
         tag.dataset.selected=selected
@@ -113,8 +154,12 @@ export function world(frame:Frame, canvas:HTMLCanvasElement, sync:(pose:Pose)=>v
       const u=fleet[i]!.body.position,v=fleet[j]!.body.position
       const attr=line.geometry.getAttribute('position')
       attr.setXYZ(0,u.x,.72,u.z);attr.setXYZ(1,v.x,.72,v.z);attr.needsUpdate=true
-      line.geometry.computeBoundingSphere()
-      line.computeLineDistances()
+      line.frustumCulled=false
+      if(!live){
+        const distances=line.geometry.getAttribute('lineDistance')
+        distances.setX(1,u.distanceTo(v))
+        distances.needsUpdate=true
+      }
       const receipt=(index:number,sender:string)=>frame.robots[index]!.evidence.find(e=>e.sender===sender)
       const forward=receipt(j,a),back=receipt(i,b)
       const report=forward??back
@@ -129,14 +174,20 @@ export function world(frame:Frame, canvas:HTMLCanvasElement, sync:(pose:Pose)=>v
         pulse.material.color.copy(line.material.color)
       }
     }
+    return true
   }
   function dispose(){
     controls.dispose()
     fleet.forEach(r=>r.tag.remove())
     room.children.forEach(m=>(m as T.InstancedMesh).dispose())
-    for(const m of [ring,...edges.flatMap(e=>[e.line,e.pulse])]){
+    for(const m of [ring,trail,...edges.flatMap(e=>[e.line,e.pulse])]){
       m.geometry.dispose();m.material.dispose()
     }
+    stencils.forEach(sign=>{
+      sign.material.map?.dispose()
+      sign.material.dispose()
+      sign.geometry.dispose()
+    })
     sun.shadow.dispose()
     kit.dispose()
   }

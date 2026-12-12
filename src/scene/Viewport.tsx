@@ -23,8 +23,7 @@ function Cutaway({frame,selected,fault,pick,running,rig}:Props){
   },[gl,rig])
   useFrame(()=>{
     const view=ref.current
-    if(view){
-      view.draw(frame,selected,fault,pick,running)
+    if(view?.draw(frame,selected,fault,pick,running)){
       gl.render(view.scene,view.camera)
     }
   },1)

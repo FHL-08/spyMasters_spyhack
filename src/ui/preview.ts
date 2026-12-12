@@ -2,7 +2,7 @@ export type Cell = [number, number] // x,z grid coordinates, north is -z
 export type Vote = 'clear' | 'blocked'
 export type Policy = 'sender' | 'origin'
 export type Claim = {run:string, origin:string, seq:number, tick:number, cell:Cell, vote:Vote}
-export type Receipt = {sender:string, claim:Claim} // verified, local only
+export type Receipt = {sender:string, claim:Claim}
 export type Decision = {value:Vote|'unknown', clear:number, blocked:number}
 export type Robot = {id:string, cell:Cell, active:boolean, target:Cell|null,
   decision:Decision, evidence:Receipt[]}
@@ -37,6 +37,7 @@ export const preview:Factory = async (seed,policy) => {
   const visited=new Set(stations.map(String))
   const snapshot=()=>structuredClone(state)
   let fault=false
+  let lastSample:Claim|undefined
   function connect(){
     state.links=[]
     for(const a of robots) for(const b of robots)
@@ -68,8 +69,12 @@ export const preview:Factory = async (seed,policy) => {
       if(prior && prior.tick===tick-1) deliver(i,5,prior)
     }
     for(const i of [0,3,4]){
-      const claim:Claim={run:'preview-'+seed,origin:robots[i]!.id,seq:tick,tick,cell:corridor,
+      const sample:Claim={run:'preview-'+seed,origin:robots[i]!.id,seq:tick,tick,cell:corridor,
         vote:i===0 && fault?'blocked':'clear'}
+      // Keep A's sequence stable for the two relay hops in this incident.
+      if(i===0 && (!lastSample || lastSample.vote!==sample.vote || tick-lastSample.tick>=3))
+        lastSample=sample
+      const claim=i===0 && lastSample?lastSample:sample
       for(const j of i===0?[1,2,5]:[5])deliver(i,j,claim)
     }
     for(const [i,r] of robots.entries()){
@@ -87,7 +92,10 @@ export const preview:Factory = async (seed,policy) => {
           if(value==='unknown')metrics.unresolved++
           r.cell=value==='unknown'?[x,z]:value==='clear'?[x,z-1]:[x+1,z]
         } else if(tick%6===5) r.cell=[x,z]
-      } else if(tick%6===4 && state.hq) r.cell=[x+(x<8?-1:1),z]
+      } else if(tick%6===4) {
+        if(i===0)r.cell=[x,z+(state.hq?-1:1)]
+        else r.cell=state.hq?[x+(x<8?-1:1),z]:[x,z+(z<5?1:-1)]
+      }
       else if(tick%6===5)r.cell=[x,z]
       if(walls.some(w=>String(w)===String(r.cell))) r.cell=[x,z]
       visited.add(String(r.cell))
